@@ -348,5 +348,100 @@
   };
   D.multiagent.modes = [["sequential", "Sequential"], ["orchestrator", "Orchestrator–workers"], ["makerchecker", "Maker–checker"]];
 
+  D.starrows = (mode = "tables") => {
+    const top = 50, rowY = i => top + 44 + i * 24;
+    const HOLD = [["H01", "Najd Energy Co", "Energy", 0.5], ["H06", "Atlas Cloud Systems", "Technology", 2.5], ["H13", "Lumen Semiconductors", "Technology", 4.5]];
+    const FACT = [["H01", "2026-Q2", 24133], ["H01", "2026-Q3", 23650], ["H06", "2026-Q2", 8829], ["H06", "2026-Q3", 8760], ["H13", "2026-Q2", 5900], ["H13", "2026-Q3", 6990]];
+    const QTR = [["2026-Q2", "2026-06-30", 1.5], ["2026-Q3", "2026-09-30", 3.5]];
+    const A = { x: 10, w: 330 }, F = { x: 365, w: 215 }, Q = { x: 610, w: 180 };
+    const n = v => v.toLocaleString("en-US");
+    const isOn = q => mode === "wrong" || (mode === "q3" && q === "2026-Q3");
+    const hl = (x, y, w, cls) => `<rect x="${x}" y="${y - 16}" width="${w}" height="22" rx="4" style="fill:var(${cls});opacity:.22"/>`;
+    let b = "";
+    b += `<text x="${A.x}" y="18" class="t-b">DIM_HOLDING</text><text x="${A.x}" y="36" class="t-s">dimension · 1 row = 1 holding</text>`;
+    b += `<text x="${F.x}" y="18" class="t-b" style="fill:var(--diag-a)">FACT_VALUATION</text><text x="${F.x}" y="36" class="t-s">fact · 1 row = 1 holding × 1 quarter</text>`;
+    b += `<text x="${Q.x}" y="18" class="t-b">DIM_QUARTER</text><text x="${Q.x}" y="36" class="t-s">dimension · 1 row = 1 quarter</text>`;
+    b += `<rect class="bx-soft" x="${A.x}" y="${top}" width="${A.w}" height="178" rx="8"/>`;
+    b += `<rect class="bx" x="${F.x}" y="${top}" width="${F.w}" height="178" rx="8" style="stroke:var(--diag-a);stroke-width:2"/>`;
+    b += `<rect class="bx-soft" x="${Q.x}" y="${top}" width="${Q.w}" height="178" rx="8"/>`;
+    [["holding_id", A.x + 10], ["company", A.x + 80], ["sector", A.x + 248]].forEach(h => b += `<text x="${h[1]}" y="${top + 20}" class="t-s t-b">${h[0]}</text>`);
+    [["holding_id", F.x + 10, "start"], ["quarter", F.x + 80, "start"], ["fair_value", F.x + F.w - 10, "end"]].forEach(h => b += `<text x="${h[1]}" y="${top + 20}" text-anchor="${h[2]}" class="t-s t-b">${h[0]}</text>`);
+    [["quarter", Q.x + 10], ["quarter_end", Q.x + 84]].forEach(h => b += `<text x="${h[1]}" y="${top + 20}" class="t-s t-b">${h[0]}</text>`);
+    b += `<path class="ln" d="M ${A.x + 6} ${top + 28} L ${A.x + A.w - 6} ${top + 28} M ${F.x + 6} ${top + 28} L ${F.x + F.w - 6} ${top + 28} M ${Q.x + 6} ${top + 28} L ${Q.x + Q.w - 6} ${top + 28}"/>`;
+    const AR = A.x + A.w, FR = F.x + F.w;
+    FACT.forEach((f, i) => {
+      const h = HOLD.find(x => x[0] === f[0]), q = QTR.find(x => x[0] === f[1]);
+      const on = isOn(f[1]);
+      const cls = mode === "wrong" ? "flow-bad" : on && mode === "q3" ? "ln-b" : "ln";
+      const op = mode === "q3" && !on ? .35 : 1;
+      const y1 = rowY(h[2 + 1]) - 4, y2 = rowY(i) - 4, y3 = rowY(q[2]) - 4;
+      b += `<path class="${cls}" style="opacity:${op}" d="M ${AR} ${y1} C ${AR + 20} ${y1}, ${F.x - 20} ${y2}, ${F.x} ${y2}"/>`;
+      b += `<path class="${cls}" style="opacity:${op}" d="M ${FR} ${y2} C ${FR + 20} ${y2}, ${Q.x - 20} ${y3}, ${Q.x} ${y3}"/>`;
+    });
+    HOLD.forEach(h => {
+      const y = rowY(h[3]);
+      if (mode !== "tables") b += hl(A.x + 242, y, 84, "--diag-b");
+      b += `<text x="${A.x + 10}" y="${y}" class="t-mono t-b">${h[0]}</text><text x="${A.x + 80}" y="${y}">${h[1]}</text><text x="${A.x + 248}" y="${y}">${h[2]}</text>`;
+    });
+    FACT.forEach((f, i) => {
+      const y = rowY(i), on = isOn(f[1]);
+      if (mode !== "tables" && on) b += hl(F.x + 4, y, F.w - 8, mode === "wrong" ? "--bad" : "--diag-b");
+      const dim = mode === "q3" && !on ? ' style="opacity:.4"' : "";
+      b += `<g${dim}><text x="${F.x + 10}" y="${y}" class="t-mono t-b">${f[0]}</text><text x="${F.x + 80}" y="${y}" class="t-mono t-b">${f[1]}</text><text x="${FR - 10}" y="${y}" text-anchor="end" class="t-mono">${n(f[2])}</text></g>`;
+    });
+    QTR.forEach(q => {
+      const y = rowY(q[2]), on = isOn(q[0]);
+      if (mode !== "tables" && on) b += hl(Q.x + 4, y, Q.w - 8, mode === "wrong" ? "--bad" : "--diag-b");
+      b += `<text x="${Q.x + 10}" y="${y}" class="t-mono t-b">${q[0]}</text><text x="${Q.x + 84}" y="${y}" class="t-mono">${q[1]}</text>`;
+    });
+    b += `<text x="10" y="${top + 198}" class="t-s">Excerpt: 3 of 20 holdings and 2 of 8 quarters of the course portfolio (synthetic, USD m). Keys in bold join the tables.</text>`;
+    const by = top + 218;
+    if (mode === "tables") {
+      b += box(10, by, 250, 60, "Fact table", "long · the numbers you add", "bx-a");
+      b += box(275, by, 250, 60, "Dimension tables", "short · what you filter and group by", "bx-soft");
+      b += box(540, by, 250, 60, "Keys", "holding_id and quarter join them", "bx");
+    } else {
+      const ok = mode === "q3";
+      b += `<rect class="bx" x="10" y="${by}" width="440" height="100" rx="10"/>`;
+      const L = ["SELECT h.sector, SUM(v.fair_value)", "FROM fact_valuation v", "JOIN dim_holding h ON h.holding_id = v.holding_id", ok ? "WHERE v.quarter = '2026-Q3'" : "-- WHERE v.quarter = '2026-Q3'  (forgotten)", "GROUP BY h.sector"];
+      L.forEach((l, i) => b += `<text x="24" y="${by + 22 + i * 17}" class="t-mono" ${i === 3 ? `style="fill:var(${ok ? "--ok" : "--bad"});font-weight:700"` : ""}>${esc(l)}</text>`);
+      b += `<rect class="${ok ? "bx-ok" : "bx-bad"}" x="470" y="${by}" width="320" height="100" rx="10"/>`;
+      b += `<text x="486" y="${by + 24}" class="t-b">${ok ? "Result ✓ one row per holding" : "Result ✗ each holding counted twice"}</text>`;
+      const R = ok ? [["Energy", "23,650", "H01 only"], ["Technology", "15,750", "8,760 + 6,990"]] : [["Energy", "47,783", "Q2 + Q3"], ["Technology", "30,479", "Q2 + Q3, two holdings"]];
+      R.forEach((r, i) => { const y = by + 54 + i * 28; b += `<text x="486" y="${y}">${r[0]}</text><text x="626" y="${y}" text-anchor="end" class="t-mono t-b">${r[1]}</text><text x="640" y="${y}" class="t-s">${esc(r[2])}</text>`; });
+    }
+    return svg(800, mode === "tables" ? by + 70 : by + 110, b, "Star schema with example rows: a valuation fact table joined to holding and quarter dimension tables by their keys" + (mode === "q3" ? ", filtered to 2026-Q3 and grouped by sector" : mode === "wrong" ? ", grouped by sector without a quarter filter, which double counts" : ""));
+  };
+  D.starrows.modes = [["tables", "The tables"], ["q3", "Fair value by sector, Q3"], ["wrong", "Same query, no quarter filter"]];
+  D.starrows.def = "tables";
+
+  D.accessflow = (mode = "confidential") => {
+    const conf = mode === "confidential";
+    const lanes = [["Requester", "analyst, agent owner"], ["Data steward", "knows the data"], ["Data owner", "accountable, decides"], ["Platform team", "implements the grant"]];
+    const LT = i => 40 + i * 66, LH = 58, X = c => 162 + c * 104, W = 98;
+    let b = `<text x="10" y="24" class="t-s">${conf ? "CONFIDENTIAL DATA · the owner decides, the platform implements" : "INTERNAL DATA · the steward can approve against the owner's standing rules"}</text>`;
+    lanes.forEach((l, i) => {
+      b += `<rect x="10" y="${LT(i)}" width="780" height="${LH}" rx="8" style="fill:var(--surface-2);stroke:var(--line)"/>`;
+      b += `<text x="20" y="${LT(i) + 26}" class="t-b">${l[0]}</text><text x="20" y="${LT(i) + 42}" class="t-s">${l[1]}</text>`;
+    });
+    const S = conf ? [
+      [0, 0, "1 · Request", "purpose, scope"], [1, 1, "2 · Review", "minimum data"], [2, 2, "3 · Decide", "yes · limits · no"],
+      [3, 3, "4 · Grant role", "with expiry"], [0, 4, "5 · Use", "policies apply"], [2, 5, "6 · Recertify", "every quarter"]
+    ] : [
+      [0, 0, "1 · Request", "purpose, scope"], [1, 1, "2 · Review", "and approve"], [3, 3, "3 · Grant role", "with expiry"],
+      [0, 4, "4 · Use", "policies apply"], [1, 5, "5 · Recertify", "every quarter"]
+    ];
+    const cx = s => X(s[1]) + W / 2, cy = s => LT(s[0]) + LH / 2;
+    let d = `M ${cx(S[0])} ${cy(S[0])}`; S.slice(1).forEach(s => d += ` L ${cx(s)} ${cy(s)}`);
+    b += flow(d, 7, 4);
+    if (!conf) b += `<rect class="bx" x="${X(2)}" y="${LT(2) + 8}" width="${W}" height="${LH - 16}" rx="8" style="stroke-dasharray:4 4;opacity:.6"/><text x="${X(2) + W / 2}" y="${LT(2) + 27}" text-anchor="middle" class="t-s">set rules once,</text><text x="${X(2) + W / 2}" y="${LT(2) + 41}" text-anchor="middle" class="t-s">not per request</text>`;
+    S.forEach((s, i) => b += box(X(s[1]), LT(s[0]) + 6, W, LH - 12, s[2], s[3], (conf && s[0] === 2 && i === 2) || (!conf && s[0] === 1 && i === 1) ? "bx-a" : s[0] === 3 ? "bx-soft" : "bx", 8));
+    b += `<path class="flow-bad" d="M ${cx(S[1]) + W / 2 - 4} ${cy(S[1]) - 18} C 400 ${LT(0) + 4}, 300 ${LT(0) + 4}, ${cx(S[0]) + W / 2} ${cy(S[0]) - 8}"/>`;
+    b += `<text x="${X(1) + W + 6}" y="${LT(0) + 14}" class="t-s" style="fill:var(--bad)">or: rejected, with a reason</text>`;
+    b += `<rect class="bx-soft" x="10" y="${LT(4) + 6}" width="780" height="36" rx="8"/><text x="400" y="${LT(4) + 29}" text-anchor="middle" class="t-b">Audit trail: every request, decision, grant, query and revocation is recorded</text>`;
+    return svg(800, LT(4) + 50, b, conf ? "Access request flow for confidential data: requester asks, steward reviews, owner decides, platform grants a time-bound role, requester uses the data, owner recertifies quarterly" : "Access request flow for internal data: requester asks, steward reviews and approves against the owner's rules, platform grants the role, steward recertifies");
+  };
+  D.accessflow.modes = [["internal", "Internal data"], ["confidential", "Confidential data"]];
+
   window.DIAGRAMS = D;
 })();

@@ -94,6 +94,15 @@ window.COURSE = {
 </ul>
 <p>A question like "fair value by sector for Q3" is: take the <em>fact</em> (valuations), filter on the <em>date dimension</em> (Q3), group by the <em>sector dimension</em>. If you have ever built a pivot table, you have already done this.</p>
 <div class="callout">${ICON.info}<div><b>Data types matter.</b> "1,250.00" stored as text cannot be summed. "03/04/2026" can mean March or April. A finance-grade table declares types: <code>NUMBER(18,2)</code> for amounts, <code>DATE</code> for dates, ISO codes such as <code>USD</code> for currencies.</div></div>` },
+      { kind: "concept", title: "The same star, with real rows", diagram: "starrows",
+        html: `<p>The animated diagram shows the shape. Here is what the tables actually contain, using a few rows from the course portfolio. Read each table by asking first: <em>what does one row mean?</em></p>
+<ul>
+<li><strong>DIM_HOLDING</strong> has one row per holding. It never repeats a company. It tells you <em>what</em> each holding is: its name and its sector.</li>
+<li><strong>FACT_VALUATION</strong> has one row per holding <em>per quarter</em>. Najd Energy appears twice because it was valued twice. These are the numbers you add up.</li>
+<li><strong>DIM_QUARTER</strong> has one row per quarter. It tells you <em>when</em>: the quarter-end date and the year.</li>
+</ul>
+<p>The <strong>keys</strong> (<code>holding_id</code> and <code>quarter</code>) are what link them: every fact row points to exactly one holding and one quarter. Use the buttons under the drawing to run the question "fair value by sector for Q3", first correctly and then without the quarter filter.</p>
+<div class="callout">${ICON.info}<div><b>The pivot table connection.</b> Sector goes to Rows, quarter goes to Filters, fair value goes to Values. Forget the filter and the pivot adds both quarters together: Technology shows 30,479 instead of 15,750. Same grain error as the previous step, now visible row by row.</div></div>` },
       { kind: "concept", title: "The six dimensions of data quality",
         html: `<p>Data quality is not "good or bad". It is measured on separate dimensions, each with its own test. Learn the names: they are the vocabulary for talking to data teams.</p>
 <div class="tbl-wrap"><table class="t">
@@ -122,13 +131,13 @@ window.COURSE = {
         ] },
       { kind: "reflect", title: "Your quality hotspot", prompt: "Which of the six quality dimensions causes the most rework in your team today? Give one recent example." }
     ],
-    notes: ["Use a real Excel analogy for grain: 'a pivot over a sheet that has the same item in several months'.", "Star schema: draw it as a pivot table first, then reveal the diagram.", "DQ Detective: give 8 minutes solo, then reveal answers together. Ask who has seen a units error (thousands vs millions) in production: there is always someone."]
+    notes: ["Use a real Excel analogy for grain: 'a pivot over a sheet that has the same item in several months'.", "Star schema: draw it as a pivot table first, then reveal the diagram.", "New step 4 (real rows): after the animated star, switch the drawing to 'The tables', ask 'what is one row?' for each table, then show 'Fair value by sector, Q3' and finally 'Same query, no quarter filter'. Bridge to the M2 Excel if you use it live.", "DQ Detective: give 8 minutes solo, then reveal answers together. Ask who has seen a units error (thousands vs millions) in production: there is always someone."]
   },
   {
     id: "m3", day: 1, n: 3, minutes: 60,
     title: "How data moves: architecture 101",
     short: "Sources, ingestion, storage, transformation, serving",
-    objectives: ["Describe the layers of a modern data platform", "Explain batch vs streaming with a finance example", "Place NiFi, Kafka, Spark, Snowflake and Snowpark on the map"],
+    objectives: ["Describe the layers of a modern data platform", "Explain batch vs streaming with a finance example", "Place NiFi, Kafka, Spark, Snowflake and Snowpark on the map", "Follow a data engineer building a tested pipeline in Snowpark"],
     steps: [
       { kind: "story", title: "Who touched my number?",
         html: `<p class="story">Noura sits with Omar, a data engineer. "Your AUM figure," he says, "passes through five systems before you see it. Let me show you the map. Once you can read it, you'll know who to call when something looks wrong."</p>` },
@@ -162,6 +171,16 @@ window.COURSE = {
           { q: "Which need most justifies streaming instead of batch?", options: ["Quarterly portfolio valuation", "Annual budget", "Intraday monitoring of large outgoing payments", "Month-end close"], answer: 2, why: "Streaming pays off when the decision needs data within seconds or minutes." },
           { q: "What does Snowpark let you do?", options: ["Run Python logic inside Snowflake, next to the data", "Draw dashboards", "Store PDF files", "Replace the ERP"], answer: 0, why: "Snowpark brings Python (and Java/Scala) to the data, so nothing has to be downloaded to a laptop." }
         ] },
+      { kind: "demo", title: "Over Omar's shoulder: a data engineer at work in Snowpark", demo: "snowpark",
+        html: `<p>You now know the map: sources, ingestion, raw, transformation, serving, consumption. Now watch one stretch of it being built. Omar, the data engineer, turns the custodian's quarterly file into a governed gold table, using <strong>Snowpark</strong> inside Snowflake.</p>
+<div class="kv">
+<div><b>What Snowpark is</b><span>A way to write data transformations in Python (or Java/Scala) that run <em>inside</em> Snowflake. The data never leaves the platform.</span></div>
+<div><b>How it works</b><span>Each line builds a DataFrame, a description of a table. Nothing runs until Omar asks for a result; then Snowpark translates the whole chain into SQL and Snowflake executes it.</span></div>
+<div><b>Why engineers use it</b><span>Reusable code, automatic tests, version control and scheduling. A notebook today becomes a nightly pipeline tomorrow.</span></div>
+<div><b>Why you should care</b><span>Every rule in this code (units, FX source, duplicates, thresholds) is a business decision. You will recognise them, and you can ask for them to be changed.</span></div>
+</div>
+<p>You do not need to write Python. Run the cells in order, read what Omar is doing and why, and make the one decision that needs a finance brain.</p>`,
+        stack: "In Snowflake, this runs as a Snowflake Notebook or a Python worksheet. The same code can be saved as a stored procedure and scheduled as a task, with lineage and access control applied automatically." },
       { kind: "harness", title: "Ask your harness",
         prompts: [
           { title: "Draw my team's data map", text: "Act as a data architect. I will describe how my team's monthly report is produced today (which systems, which files, which manual steps). Draw it as a pipeline with layers: sources, ingestion, raw, transformation, serving, consumption. Mark manual steps with [MANUAL] and suggest which of them could be automated first and why.\n\nHere is how it works today: [describe]", why: "Turns tribal knowledge into a map you can discuss with your data team." },
@@ -169,13 +188,13 @@ window.COURSE = {
         ] },
       { kind: "reflect", title: "Your freshness needs", prompt: "Name one decision in your area that would improve if its data were fresher. How fresh does it need to be: daily, hourly, real time?" }
     ],
-    notes: ["Optional: if the virtual lab (NiFi/Kafka/Spark/Jupyter/OpenMetadata) is confirmed, demo a NiFi flow landing a custodian CSV, 5 minutes max.", "Pipeline lab: individual, 6 minutes. Most common mistake: putting the semantic layer before transformation.", "Keep the vocabulary table on screen during the debrief."]
+    notes: ["Optional: if the virtual lab (NiFi/Kafka/Spark/Jupyter/OpenMetadata) is confirmed, demo a NiFi flow landing a custodian CSV, 5 minutes max.", "Pipeline lab: individual, 6 minutes. Most common mistake: putting the semantic layer before transformation.", "Snowpark demo (step 6, after the quick check): 10 minutes. Share your screen and run the cells together. Stop at cell 5 and poll the room on the H13 decision before revealing the answer. Key message: every line of the engineer's code is a business rule Finance can own.", "Keep the vocabulary table on screen during the debrief."]
   },
   {
     id: "m4", day: 1, n: 4, minutes: 60,
     title: "Data governance that enables",
     short: "Ownership, catalog, lineage, access, contracts",
-    objectives: ["Explain the roles of data owner and data steward", "Use a catalog and lineage to judge whether to trust a table", "Apply classification, role-based access and masking"],
+    objectives: ["Explain the roles of data owner and data steward", "Follow an access request from user to steward to owner", "Use a catalog and lineage to judge whether to trust a table", "Apply classification, role-based access and masking"],
     steps: [
       { kind: "story", title: "The rule nobody wrote down",
         html: `<p class="story">Omar shows Noura why the IC deck's AUM is higher: it includes committed but undrawn capital. The rule lives in a macro written by a colleague who left two years ago. Nobody owns it. Nobody documented it.</p>
@@ -190,6 +209,42 @@ window.COURSE = {
 <div><b>Who can see what?</b><span><em>Classification and access policies</em>: public, internal, confidential, restricted, enforced by the platform.</span></div>
 </div>
 <p>The point: governance is what <strong>enables</strong> self-service. Without it, the only safe answer to "can I access this?" is no.</p>` },
+      { kind: "concept", title: "Who asks, who decides, who grants: the access request flow", diagram: "accessflow",
+        html: `<p>Governance becomes real the day someone asks for data. Four roles take part in every access request, and the most important rule is that <strong>the person who decides is never the person who implements</strong>.</p>
+<div class="kv">
+<div><b>Requester (user)</b><span>The analyst, team or owner of an AI agent who needs the data. States what, why, which columns, which rows and for how long.</span></div>
+<div><b>Data steward</b><span>Knows the data and its rules. Checks the request: is there already a data product or role for this? Is the purpose clear? What is the minimum data needed? Could masked data do?</span></div>
+<div><b>Data owner</b><span>The business leader accountable for the data. Decides: approve, approve with conditions (masked columns, only some rows, an end date) or reject with a reason.</span></div>
+<div><b>Platform team</b><span>Implements the decision by adding the requester to a <em>role</em>, never by granting tables to a person or sending a copy. Sets the expiry and the log.</span></div>
+</div>
+<p><strong>The flow, step by step.</strong></p>
+<ol>
+<li><strong>Request.</strong> Made through the catalog ("Request access" next to the dataset), not by email, so it is recorded and routed automatically.</li>
+<li><strong>Review.</strong> The steward checks classification, purpose and minimum data. Often the answer is "use this existing product" or "the masked view is enough".</li>
+<li><strong>Decide.</strong> For confidential or restricted data, the owner decides. For internal data, the owner sets standing rules once and the steward approves against them.</li>
+<li><strong>Grant.</strong> The platform team adds the requester to the right role, with an expiry date. Masking and row policies apply automatically.</li>
+<li><strong>Use.</strong> Every query is logged against the role. The requester sees only what the role allows.</li>
+<li><strong>Recertify.</strong> Every quarter the owner (or steward, for internal data) reviews who still has access. Expired or unused access is removed.</li>
+</ol>
+<div class="tbl-wrap"><table class="t">
+<thead><tr><th>Classification</th><th>Who approves</th><th>Typical conditions</th></tr></thead>
+<tbody>
+<tr><td><b>Public</b></td><td>Nobody: self-service</td><td>None</td></tr>
+<tr><td><b>Internal</b></td><td>Data steward, against the owner's rules</td><td>Standard role, reviewed yearly</td></tr>
+<tr><td><b>Confidential</b></td><td>Data owner</td><td>Masked columns, row limits, end date, quarterly review</td></tr>
+<tr><td><b>Restricted</b></td><td>Data owner + compliance or security</td><td>Named purpose, short expiry, extra monitoring</td></tr>
+</tbody></table></div>
+<p style="margin-top:14px">Who does what, in one table (<b>R</b> = does the work, <b>A</b> = accountable, <b>C</b> = consulted, <b>I</b> = informed):</p>
+<div class="tbl-wrap"><table class="t">
+<thead><tr><th>Activity</th><th>Requester</th><th>Steward</th><th>Owner</th><th>Platform</th></tr></thead>
+<tbody>
+<tr><td>Write the request (purpose, scope, duration)</td><td>R</td><td>C</td><td>I</td><td></td></tr>
+<tr><td>Check classification and minimum data</td><td>C</td><td>R</td><td>I</td><td></td></tr>
+<tr><td>Approve or reject (confidential data)</td><td>I</td><td>C</td><td>A / R</td><td>I</td></tr>
+<tr><td>Grant the role, set expiry</td><td>I</td><td>I</td><td>A</td><td>R</td></tr>
+<tr><td>Recertify access every quarter</td><td></td><td>R</td><td>A</td><td>C</td></tr>
+</tbody></table></div>
+<div class="callout" style="margin-top:14px">${ICON.info}<div><b>AI agents follow the same flow.</b> An agent never gets access "because it needs it". Its owner requests a dedicated service role, the data owner approves it, and the agent's queries are logged like anyone else's. Common failure patterns to avoid: approvals by email with no record, the IT team acting as data owner, access that is never removed, and sending an extract instead of granting a role.</div></div>` },
       { kind: "concept", title: "Access control: roles, masking and row policies", diagram: "access",
         html: `<p>Modern platforms do not hand out files. They grant <strong>roles</strong>, and the role decides what each person sees when they query the same table.</p>
 <ul>
@@ -220,7 +275,8 @@ window.COURSE = {
         questions: [
           { q: "Who is accountable for deciding who may access the valuations data?", options: ["The data engineer", "The data owner", "Any analyst who uses it", "The IT helpdesk"], answer: 1, why: "The owner is the accountable business leader. Engineers implement the policy; owners decide it." },
           { q: "An AI agent will answer questions over the holdings table. What is the right approach?", options: ["Give it an admin role so it never gets blocked", "Give it its own role with least privilege, so masking and row policies apply to it too", "Export the table to a file for the agent", "Agents don't need access control"], answer: 1, why: "Agents are users too. They get their own role, the same policies, and their queries are logged." },
-          { q: "What is the main purpose of lineage?", options: ["To speed up queries", "To show where a number came from and what it affects downstream", "To encrypt data", "To store backups"], answer: 1, why: "Lineage answers 'where did this come from?' and 'what breaks if this changes?'" }
+          { q: "What is the main purpose of lineage?", options: ["To speed up queries", "To show where a number came from and what it affects downstream", "To encrypt data", "To store backups"], answer: 1, why: "Lineage answers 'where did this come from?' and 'what breaks if this changes?'" },
+          { q: "Noura asks for access to the confidential valuations table. Who decides, and who implements the decision?", options: ["The data engineer decides and grants it, because they manage the platform", "The data owner decides; the platform team implements it by adding her to a role with an expiry date", "The data steward decides and sends her an extract by email", "Her manager decides and shares his own login"], answer: 1, why: "Deciding and implementing are separated: the accountable owner approves, the platform grants a role (never a copy), and the grant is time-bound and logged." }
         ] },
       { kind: "harness", title: "Ask your harness",
         prompts: [
@@ -229,7 +285,7 @@ window.COURSE = {
         ] },
       { kind: "reflect", title: "Day 1 wrap-up", prompt: "Which dataset in your area most needs a named owner and a data contract? What would be the first rule you would write in it?" }
     ],
-    notes: ["This is the key module of Day 1: governance = the enabler of Days 2 and 3.", "Governance Simulator: individual, 10 minutes. Debrief: 'what should the AI agent role see?' This bridges to Day 3.", "Close Day 1 (5′): recap the three AUMs; tease Day 2 (opening the data)."]
+    notes: ["This is the key module of Day 1: governance = the enabler of Days 2 and 3.", "Access request flow (step 3): run it as a role play. One participant requests the valuations table for a board pack, you play steward, another plays owner. Switch the diagram between Internal and Confidential to show when the owner is involved.", "Governance Simulator: individual, 10 minutes. Debrief: 'what should the AI agent role see?' This bridges to Day 3.", "Close Day 1 (5′): recap the three AUMs; tease Day 2 (opening the data)."]
   },
 
   /* ───────────────────────── DAY 2 ───────────────────────── */

@@ -618,5 +618,138 @@
     upd();
   };
 
+  /* ───── Engineer's view: a Snowpark notebook, cell by cell (Module 3) ───── */
+  LABS.snowpark = (el, ctx) => {
+    const T = rows => `<div class="res" style="max-height:none">${resultTable(rows)}</div>`;
+    const MSG = t => `<pre class="nb-msg">${esc(t)}</pre>`;
+    const RAW = [
+      { HOLDING_ID: " h01 ", VAL_DATE: "2026-09-30", FAIR_VALUE: "23,650.00", CCY: "usd", SOURCE_FILE: "custodian_20261002.csv" },
+      { HOLDING_ID: "H03", VAL_DATE: "2026-09-30", FAIR_VALUE: "12340", CCY: "USD", SOURCE_FILE: "custodian_20261002.csv" },
+      { HOLDING_ID: "H06", VAL_DATE: "2026-09-30", FAIR_VALUE: "8760", CCY: "USD", SOURCE_FILE: "custodian_20261002.csv" },
+      { HOLDING_ID: "H06", VAL_DATE: "2026-09-30", FAIR_VALUE: "8760", CCY: "USD", SOURCE_FILE: "custodian_20261002.csv" },
+      { HOLDING_ID: "H09", VAL_DATE: "2026-09-30", FAIR_VALUE: "29700", CCY: "SAR", SOURCE_FILE: "custodian_20261002.csv" },
+      { HOLDING_ID: "H11", VAL_DATE: "2026-09-30", FAIR_VALUE: "(null)", CCY: "USD", SOURCE_FILE: "custodian_20261002.csv" },
+      { HOLDING_ID: "H13", VAL_DATE: "2026-09-30", FAIR_VALUE: "6990000", CCY: "USD", SOURCE_FILE: "custodian_20261002.csv" }
+    ];
+    const CLEAN = [["H01", 23650, "USD"], ["H03", 12340, "USD"], ["H06", 8760, "USD"], ["H09", 29700, "SAR"], ["H13", 6990000, "USD"]].map(r => ({ HOLDING_ID: r[0], VAL_DATE: "2026-09-30", FAIR_VALUE: r[1], CCY: r[2] }));
+    const USD = [["H01", 23650, "USD", 1, 23650], ["H03", 12340, "USD", 1, 12340], ["H06", 8760, "USD", 1, 8760], ["H09", 29700, "SAR", 3.75, 7920], ["H13", 6990000, "USD", 1, 6990000]].map(r => ({ HOLDING_ID: r[0], FAIR_VALUE: r[1], CCY: r[2], UNITS_PER_USD: r[3] === 1 ? "1.00" : r[3].toFixed(2), FAIR_VALUE_USD_M: r[4] }));
+    const QC = [{ HOLDING_ID: "H13", PREV_Q2_USD_M: 5900, Q3_USD_M: 6990000, RATIO: "1,184.7x", RULE: "q/q change within 0.33x–3x" }];
+    const GOLD = [{ SECTOR: "Energy", QUARTER: "2026-Q3", FAIR_VALUE_USD_M: 23650 }, { SECTOR: "Technology", QUARTER: "2026-Q3", FAIR_VALUE_USD_M: 15750 }, { SECTOR: "Telecom", QUARTER: "2026-Q3", FAIR_VALUE_USD_M: 12340 }, { SECTOR: "Utilities", QUARTER: "2026-Q3", FAIR_VALUE_USD_M: 7920 }];
+    const CHOICES = [
+      ["Load it anyway: the custodian is the source of truth, and the report can be corrected later.", false, "A 1,185x jump would flow into the gold table, the CFO pack and every agent that reads it. Fixing a published number costs far more than stopping one row."],
+      ["Divide the value by 1,000 in the code so it looks right, and carry on.", false, "It is probably right, but nobody with authority has confirmed it, and the fix is now hidden in code. The next time the custodian sends millions, the pipeline will silently be wrong by 1,000x."],
+      ["Quarantine the H13 row, load the rest, and notify the data steward so the custodian confirms the units.", true, "This is what a well-run pipeline does: bad rows are held, good rows flow, and the owner of the meaning (the steward) decides. Here the custodian confirms the file was in USD thousands; the units rule is added to the data contract and H13 is reloaded as 6,990."]
+    ];
+    const CELLS = [
+      { t: "Connect, with a role", who: "Omar opens a Snowflake notebook. The Python session runs inside Snowflake, under his engineering role, on a warehouse sized for transformation work.",
+        code: `<span class="k">from</span> snowflake.snowpark <span class="k">import</span> Session
+<span class="k">from</span> snowflake.snowpark.functions <span class="k">import</span> col, trim, upper, replace, to_decimal, lit, sum <span class="k">as</span> sum_
+
+session = Session.builder.configs(connection_params).create()
+session.use_role(<span class="s">"DATA_ENGINEER"</span>)
+session.use_warehouse(<span class="s">"TRANSFORM_WH"</span>)`,
+        out: () => MSG("Connected · role DATA_ENGINEER · warehouse TRANSFORM_WH · database FINANCE_DP"),
+        lens: "Engineers work through a role too. Everything Omar does from now on is logged against it, exactly like your own queries." },
+      { t: "Read the raw (bronze) landing table", who: "The custodian's quarterly file was landed untouched by the ingestion layer. Omar looks at it before changing anything.",
+        code: `raw = session.table(<span class="s">"RAW.CUSTODIAN.VALUATIONS_LANDING"</span>) \\
+             .filter(col(<span class="s">"VAL_DATE"</span>) == <span class="s">"2026-09-30"</span>)
+raw.show()`,
+        out: () => T(RAW),
+        lens: "Look closely: spaces and lower case in an ID, a number stored as text with a comma, a duplicate row, an empty value, a currency other than USD, and one figure that looks far too big. This is normal for raw data." },
+      { t: "Clean into silver", who: "Omar standardises IDs, converts text to numbers, removes the exact duplicate and moves rows with no value to a quarantine table instead of deleting them.",
+        code: `clean = (raw
+    .with_column(<span class="s">"HOLDING_ID"</span>, upper(trim(col(<span class="s">"HOLDING_ID"</span>))))
+    .with_column(<span class="s">"FAIR_VALUE"</span>, to_decimal(replace(col(<span class="s">"FAIR_VALUE"</span>), <span class="s">","</span>, <span class="s">""</span>), 18, 2))
+    .with_column(<span class="s">"CCY"</span>, upper(col(<span class="s">"CCY"</span>)))
+    .drop(<span class="s">"SOURCE_FILE"</span>)
+    .drop_duplicates())
+
+clean.filter(col(<span class="s">"FAIR_VALUE"</span>).is_null()) \\
+     .write.mode(<span class="s">"append"</span>).save_as_table(<span class="s">"QUARANTINE.CUSTODIAN.VALUATIONS"</span>)
+clean = clean.filter(col(<span class="s">"FAIR_VALUE"</span>).is_not_null())
+clean.show()`,
+        out: () => MSG("rows in: 7 · exact duplicates removed: 1 · sent to quarantine (no value): 1 (H11) · rows out: 5") + T(CLEAN),
+        lens: "Each line maps to a data quality dimension from Module 2: consistency (IDs), validity (types), uniqueness (duplicates), completeness (missing value)." },
+      { t: "Convert to USD with the governed FX table", who: "H09 is reported in Saudi riyal. Omar joins the official FX reference table for the quarter-end date, never a rate typed by hand.",
+        code: `fx = session.table(<span class="s">"REF.MARKET.FX_RATES"</span>).filter(col(<span class="s">"RATE_DATE"</span>) == <span class="s">"2026-09-30"</span>)
+
+usd = (clean.join(fx, <span class="s">"CCY"</span>)
+            .with_column(<span class="s">"FAIR_VALUE_USD_M"</span>, col(<span class="s">"FAIR_VALUE"</span>) / col(<span class="s">"UNITS_PER_USD"</span>)))
+usd.show()`,
+        out: () => T(USD),
+        lens: "One governed FX source for everybody: this is how the 'three AUMs' problem of Module 1 is avoided. 29,700 SAR at 3.75 = 7,920 USD m." },
+      { t: "Test before publishing", who: "Before anything reaches the gold layer, an automated test compares each holding with last quarter. Any move bigger than 3x up or down stops that row.",
+        code: `prev = (session.table(<span class="s">"SILVER.FINANCE.VALUATIONS"</span>)
+           .filter(col(<span class="s">"QUARTER"</span>) == <span class="s">"2026-Q2"</span>)
+           .select(<span class="s">"HOLDING_ID"</span>, col(<span class="s">"FAIR_VALUE_USD_M"</span>).alias(<span class="s">"PREV_Q2_USD_M"</span>)))
+
+check = (usd.join(prev, <span class="s">"HOLDING_ID"</span>)
+            .with_column(<span class="s">"RATIO"</span>, col(<span class="s">"FAIR_VALUE_USD_M"</span>) / col(<span class="s">"PREV_Q2_USD_M"</span>))
+            .filter((col(<span class="s">"RATIO"</span>) &gt; 3) | (col(<span class="s">"RATIO"</span>) &lt; 0.33)))
+check.show()`,
+        out: () => MSG("QUALITY TEST FAILED · 1 row breaks the rule") + T(QC),
+        lens: "The figure is about 1,000 times too big: the classic thousands-vs-millions error. What should Omar do with it?", decide: true },
+      { t: "Publish the gold table", who: "With H13 confirmed and corrected, Omar aggregates to the grain the business asked for (sector × quarter) and saves it as a governed gold table.",
+        code: `<span class="c"># usd_ok = usd with H13 reloaded after the steward confirmed the units</span>
+gold = (usd_ok.join(session.table(<span class="s">"GOLD.DIM.HOLDING"</span>), <span class="s">"HOLDING_ID"</span>)
+           .group_by(<span class="s">"SECTOR"</span>)
+           .agg(sum_(<span class="s">"FAIR_VALUE_USD_M"</span>).alias(<span class="s">"FAIR_VALUE_USD_M"</span>))
+           .with_column(<span class="s">"QUARTER"</span>, lit(<span class="s">"2026-Q3"</span>)))
+
+gold.write.mode(<span class="s">"overwrite"</span>).save_as_table(<span class="s">"GOLD.FINANCE.FAIR_VALUE_BY_SECTOR"</span>)
+gold.show()`,
+        out: () => T(GOLD),
+        lens: "Same numbers as the star schema example in Module 2 (Technology = 8,760 + 6,990 = 15,750). The grain of this table is one row per sector per quarter: write it in its catalog entry." },
+      { t: "Behind the scenes: it was SQL all along", who: "Omar shows Noura what Snowflake actually executed. Snowpark translated his Python into SQL that ran next to the data.",
+        code: `<span class="k">print</span>(gold.queries[<span class="s">"queries"</span>][-1])`,
+        out: () => MSG(`SELECT "SECTOR", SUM("FAIR_VALUE_USD_M") AS "FAIR_VALUE_USD_M", '2026-Q3' AS "QUARTER"
+FROM ( SELECT v."HOLDING_ID", v."FAIR_VALUE" / fx."UNITS_PER_USD" AS "FAIR_VALUE_USD_M", h."SECTOR"
+       FROM SILVER.FINANCE.VALUATIONS_Q3 v
+       JOIN REF.MARKET.FX_RATES fx ON v."CCY" = fx."CCY"
+       JOIN GOLD.DIM.HOLDING h ON v."HOLDING_ID" = h."HOLDING_ID" )
+GROUP BY "SECTOR"`),
+        lens: "No data was downloaded to a laptop. Python for the engineer, SQL for the engine, the same governed tables for you on Day 2." },
+      { t: "Schedule it, so nobody runs it by hand", who: "Finally Omar wraps the notebook in a stored procedure and schedules it as a task every morning. Lineage is captured automatically.",
+        code: `session.sql(<span class="s">"""
+  CREATE OR REPLACE TASK FINANCE.REFRESH_FAIR_VALUE
+    WAREHOUSE = TRANSFORM_WH
+    SCHEDULE  = 'USING CRON 0 6 * * * Asia/Riyadh'
+  AS CALL FINANCE.BUILD_FAIR_VALUE_GOLD()
+"""</span>).collect()`,
+        out: () => MSG(`Task FINANCE.REFRESH_FAIR_VALUE created · next run tomorrow 06:00 (Asia/Riyadh)
+Lineage: RAW.CUSTODIAN.VALUATIONS_LANDING → SILVER.FINANCE.VALUATIONS → GOLD.FINANCE.FAIR_VALUE_BY_SECTOR
+On failure: notify Valuation Data Steward`),
+        lens: "This is the difference between a macro on someone's laptop and a data product: scheduled, tested, logged, traceable and owned." }
+    ];
+    const st = Object.assign({ ran: 0, pick: null }, ctx.state || {});
+    el.innerHTML = `<div class="lab"><div class="lab-h"><b>Snowflake notebook · fair_value_pipeline.ipynb (simulated)</b><span class="score" data-sc></span></div>
+      <p style="font-size:14px;color:var(--ink-2)">Run each cell in order, as Omar would. Read <b>what Omar is doing</b> before you run it, and the <b>finance lens</b> after. Nothing here touches real data.</p>
+      <div class="nb" data-nb></div>
+      <div class="step-nav"><span class="hint" data-h></span><span style="display:flex;gap:8px"><button class="btn btn-ghost btn-sm" data-reset>Restart</button><button class="btn btn-primary btn-sm" data-run>Run next cell</button></span></div></div>`;
+    function cellHTML(c, i) {
+      const ran = i < st.ran;
+      let out = "";
+      if (ran) {
+        out = `<div class="nb-out">${c.out()}</div>`;
+        out += `<div class="nb-lens"><b>Finance lens</b> ${esc(c.lens)}</div>`;
+        if (c.decide) out += `<fieldset class="nb-decide"><legend><b>Omar's decision: what should the pipeline do with H13?</b></legend>${CHOICES.map((o, j) => `<label class="opt ${st.pick === j ? (o[1] ? "right" : "wrong") : ""}"><input type="radio" name="spk" value="${j}" ${st.pick === j ? "checked" : ""}><span>${esc(o[0])}</span></label>`).join("")}${st.pick !== null ? fbHTML(CHOICES[st.pick][1], CHOICES[st.pick][2]) : ""}</fieldset>`;
+      }
+      return `<section class="nb-cell ${ran ? "ran" : ""} ${i === st.ran ? "next" : ""}" aria-label="Cell ${i + 1}"><div class="nb-head"><span class="nb-n">[${ran ? i + 1 : " "}]</span><b>${esc(c.t)}</b></div><p class="nb-who"><b>What Omar is doing.</b> ${esc(c.who)}</p><pre class="code">${c.code}</pre>${out}</section>`;
+    }
+    const blocked = () => { const d = CELLS.findIndex(c => c.decide); return st.ran > d && d >= 0 && !(st.pick !== null && CHOICES[st.pick][1]); };
+    function render() {
+      const shown = Math.min(CELLS.length, st.ran + 1);
+      $("[data-nb]", el).innerHTML = CELLS.slice(0, shown).map(cellHTML).join("");
+      $("[data-sc]", el).textContent = `${st.ran}/${CELLS.length} cells run`;
+      const btn = $("[data-run]", el), h = $("[data-h]", el);
+      btn.disabled = st.ran >= CELLS.length || blocked();
+      h.textContent = st.ran >= CELLS.length ? "Pipeline built, tested, published and scheduled." : blocked() ? "Make Omar's decision on H13 to continue." : "";
+      $$("input[name=spk]", el).forEach(r => r.onchange = () => { st.pick = +r.value; ctx.save(Object.assign({}, st)); render(); });
+    }
+    $("[data-run]", el).onclick = () => { if (st.ran >= CELLS.length || blocked()) return; st.ran++; ctx.save(Object.assign({}, st)); render(); if (st.ran >= CELLS.length) ctx.done(100); const cells = $$(".nb-cell", el); cells[st.ran - 1]?.scrollIntoView({ block: "nearest", behavior: "smooth" }); };
+    $("[data-reset]", el).onclick = () => { st.ran = 0; st.pick = null; ctx.save(Object.assign({}, st)); render(); };
+    render();
+  };
+
   window.LABS = LABS;
 })();

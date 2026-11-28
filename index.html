@@ -222,6 +222,21 @@ label.lbl{display:block;font-size:13px;font-weight:700;margin-bottom:6px;color:v
 .field{display:grid;gap:4px;margin-top:12px}
 
 /* Labs */
+.nb{display:grid;gap:14px}
+.nb-cell{border:1px solid var(--line);border-radius:12px;background:var(--surface);padding:14px;animation:rise .3s ease both}
+.nb-cell.next{border-color:var(--accent)}
+.nb-head{display:flex;gap:10px;align-items:baseline;margin-bottom:6px}
+.nb-head b{font-size:15px;color:var(--heading)}
+.nb-n{font-family:var(--font-mono);font-size:12.5px;color:var(--ink-3);min-width:28px}
+.nb-who{font-size:14px;color:var(--ink-2);margin:0 0 10px}
+.nb-cell pre.code{font-size:12.5px}
+.nb-out{margin-top:10px}
+.nb-out .res{margin-top:6px}
+pre.nb-msg{font-family:var(--font-mono);font-size:12.5px;white-space:pre-wrap;background:var(--surface-2);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:0;color:var(--ink)}
+.nb-lens{margin-top:10px;font-size:14px;border-left:3px solid var(--accent);padding:6px 12px;background:var(--surface-2);border-radius:0 8px 8px 0}
+.nb-lens b{display:block;font-size:12px;letter-spacing:.6px;text-transform:uppercase;color:var(--accent);margin-bottom:2px}
+.nb-decide{border:0;padding:0;margin:12px 0 0}
+.nb-decide legend{font-size:14.5px;margin-bottom:4px}
 .lab{margin-top:16px;border:1px solid var(--line);border-radius:14px;background:var(--surface-2);padding:18px}
 .lab-h{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px}
 .lab-h b{font-size:15px}

@@ -3,14 +3,23 @@
   const C = window.COURSE, $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
   const esc = s => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
   const MODS = C.modules, MOD = Object.fromEntries(MODS.map(m => [m.id, m]));
-  const KIND = { story: "Story", concept: "Concept", check: "Check", lab: "Hands-on", harness: "Ask your harness", reflect: "Reflect" };
+  const KIND = { story: "Story", concept: "Concept", demo: "Demo", check: "Check", lab: "Hands-on", harness: "Ask your harness", reflect: "Reflect" };
   const TOTAL = MODS.reduce((s, m) => s + m.steps.length, 0);
   const LS = "qc-progress-v1";
 
   /* ───── State ───── */
   let P = blank();
   function blank() { return { v: 1, steps: {}, quiz: {}, labs: {}, reflect: {}, cur: null, last: 0, alias: "" }; }
-  try { const raw = localStorage.getItem(LS); if (raw) P = Object.assign(blank(), JSON.parse(raw)); } catch (e) { }
+  /* v2 inserted one step in M2 (at 3), M3 (at 5) and M4 (at 2): shift saved step indexes so nobody loses progress */
+  function migrateV2(p) {
+    if (!p || (p.v || 1) >= 2) return p;
+    const at = { m2: 3, m3: 5, m4: 2 };
+    const mv = o => { const n = {}; for (const k in (o || {})) { const [m, i] = k.split(":"); n[at[m] !== undefined && +i >= at[m] ? `${m}:${+i + 1}` : k] = o[k]; } return n; };
+    ["steps", "quiz", "labs", "reflect"].forEach(f => p[f] = mv(p[f]));
+    if (p.cur && at[p.cur.m] !== undefined && p.cur.s >= at[p.cur.m]) p.cur = { m: p.cur.m, s: p.cur.s + 1 };
+    p.v = 2; return p;
+  }
+  try { const raw = localStorage.getItem(LS); if (raw) { P = migrateV2(Object.assign(blank(), JSON.parse(raw))); localStorage.setItem(LS, JSON.stringify(P)); } } catch (e) { }
   const newId = () => crypto.randomUUID ? crypto.randomUUID() : "10000000-1000-4000-8000-100000000000".replace(/[018]/g, c => (c ^ crypto.getRandomValues(new Uint8Array(1))[0] & 15 >> c / 4).toString(16));
   if (!P.pid) { P.pid = newId(); try { localStorage.setItem(LS, JSON.stringify(P)); } catch (e) { } }
   const env = { db: null, user: null, sample: null, me: null, uid: null, owner: false, cls: {}, saveMode: "local", roster: [], rosterUnsub: null, instructor: false };
@@ -191,7 +200,7 @@
       <ul class="outcomes">${C.outcomes.map((o, i) => `<li><span>${String(i + 1).padStart(2, "0")}</span>${esc(o)}</li>`).join("")}</ul>
       <div class="section-h"><h2>How this course works</h2></div>
       <div class="kv">
-        <div><b>Self-paced, step by step</b><span>Each module has six kinds of step: story, concept, check, hands-on, ask your harness, reflect.</span></div>
+        <div><b>Self-paced, step by step</b><span>Each module has six kinds of step: story, concept, check, hands-on, ask your harness, reflect. Some modules add a guided demo of how engineers work.</span></div>
         <div><b>You always resume</b><span>Your progress is saved. Come back any time and you continue exactly where you stopped.</span></div>
         <div><b>Real practice in the page</b><span>A live SQL engine and simulators run inside the course, with automatic feedback on every exercise.</span></div>
         <div><b>Use your own AI assistant</b><span>"Ask your harness" cards give you prompts to run in your organisation's internal AI tool.</span></div>
@@ -249,9 +258,10 @@
     body.innerHTML = s.html || "";
     if (s.stack) body.insertAdjacentHTML("beforeend", `<div class="stack-note"><b>In your stack</b>${esc(s.stack)}</div>`);
     if (s.diagram && window.DIAGRAMS[s.diagram]) renderDiagram(extra, s.diagram);
-    const auto = ["story", "concept"].includes(s.kind);
+    const auto = ["story", "concept", "demo"].includes(s.kind);
     if (s.kind === "check") renderQuiz(extra, mid, si, s);
     if (s.kind === "lab") renderLab(extra, mid, si, s, hint);
+    if (s.kind === "demo") renderDemo(extra, mid, si, s);
     if (s.kind === "harness") renderHarness(extra, mid, si, s);
     if (s.kind === "reflect") renderReflect(extra, mid, si, s);
     pauseSmil(main);
@@ -264,9 +274,15 @@
       else go(firstOpen() ? "home" : "certificate");
     };
   }
+  function renderDemo(host, mid, si, s) {
+    const div = document.createElement("div"); host.appendChild(div);
+    if (!window.LABS[s.demo]) { div.innerHTML = `<div class="empty">This demo is not available.</div>`; return; }
+    const ctx = { state: {}, save: () => { }, done: () => markDone(mid, si), isDone: () => isDone(mid, si), ai, toast, copy };
+    window.LABS[s.demo](div, ctx);
+  }
   function renderDiagram(host, id) {
     const D = window.DIAGRAMS[id]; const modes = D.modes;
-    let mode = modes ? modes[modes.length - 1][0] : null;
+    let mode = modes ? (D.def || modes[modes.length - 1][0]) : null;
     if (id === "multiagent") mode = "orchestrator";
     const fig = document.createElement("figure"); fig.className = "diagram"; fig.style.margin = "18px 0 0";
     const draw = () => { fig.innerHTML = D(mode) + `<figcaption><span>Animated diagram${reduced() ? " (motion paused: reduced motion is on)" : ""}</span>${modes ? `<span class="dctl seg" role="group" aria-label="Diagram view">${modes.map(x => `<button type="button" data-dm="${x[0]}" aria-pressed="${x[0] === mode}">${x[1]}</button>`).join("")}</span>` : ""}</figcaption>`; pauseSmil(fig); };
@@ -415,7 +431,7 @@
     MOD, MODS, go, toast, copy, route: parseHash, state: () => P, pct: () => totalPct(), nextStep: () => P.cur && MOD[P.cur.m] ? [P.cur.m, P.cur.s] : firstOpen(),
     labDone: (m, s) => !!(P.labs[key(m, s)] && P.labs[key(m, s)].done), code: () => progressCode(),
     setAlias: v => { P.alias = v; persist(); if (parseHash().view === "home") render(); },
-    replaceState: np => { P = Object.assign(blank(), np); if (!P.pid) P.pid = newId(); persist(); render(); }
+    replaceState: np => { P = migrateV2(Object.assign(blank(), np)); if (!P.pid) P.pid = newId(); persist(); render(); }
   };
   render(); setSave("local");
   if (syncOn()) {
@@ -432,7 +448,7 @@
       env.db = db;
       try {
         const snap = await db.doc("progress/" + env.uid).get();
-        if (snap.exists) { const d = snap.data(); if ((d.last || 0) >= (P.last || 0)) { P = Object.assign(blank(), JSON.parse(JSON.stringify(d))); delete P.pct; delete P.updatedAt; try { localStorage.setItem(LS, JSON.stringify(P)); } catch (e) { } } else flush(); }
+        if (snap.exists) { const d = snap.data(); if ((d.last || 0) >= (P.last || 0)) { P = migrateV2(Object.assign(blank(), JSON.parse(JSON.stringify(d)))); delete P.pct; delete P.updatedAt; try { localStorage.setItem(LS, JSON.stringify(P)); } catch (e) { } } else flush(); }
         else if (Object.keys(P.steps).length) flush();
         setSave("ok");
       } catch (e) { setSave("local"); }
