@@ -9,15 +9,21 @@
 
   /* ───── State ───── */
   let P = blank();
-  function blank() { return { v: 1, steps: {}, quiz: {}, labs: {}, reflect: {}, cur: null, last: 0, alias: "" }; }
-  /* v2 inserted one step in M2 (at 3), M3 (at 5) and M4 (at 2): shift saved step indexes so nobody loses progress */
+  function blank() { return { v: 3, steps: {}, quiz: {}, labs: {}, reflect: {}, cur: null, last: 0, alias: "" }; }
+  /* Steps inserted per course version. Saved progress is keyed by step position, so older saves are shifted on load. */
+  const INSERTS = { 2: { m2: [3], m3: [5], m4: [2] }, 3: { m1: [2], m5: [3], m6: [2], m7: [2], m8: [3], m9: [3], m10: [3, 4], m11: [3], m12: [3] } };
+  const COURSE_V = 3;
   function migrateV2(p) {
-    if (!p || (p.v || 1) >= 2) return p;
-    const at = { m2: 3, m3: 5, m4: 2 };
-    const mv = o => { const n = {}; for (const k in (o || {})) { const [m, i] = k.split(":"); n[at[m] !== undefined && +i >= at[m] ? `${m}:${+i + 1}` : k] = o[k]; } return n; };
-    ["steps", "quiz", "labs", "reflect"].forEach(f => p[f] = mv(p[f]));
-    if (p.cur && at[p.cur.m] !== undefined && p.cur.s >= at[p.cur.m]) p.cur = { m: p.cur.m, s: p.cur.s + 1 };
-    p.v = 2; return p;
+    if (!p) return p;
+    for (let v = (p.v || 1) + 1; v <= COURSE_V; v++) {
+      for (const [m, list] of Object.entries(INSERTS[v])) for (const at of list) {
+        const mv = o => { const n = {}; for (const k in (o || {})) { const [mm, i] = k.split(":"); n[mm === m && +i >= at ? `${mm}:${+i + 1}` : k] = o[k]; } return n; };
+        ["steps", "quiz", "labs", "reflect"].forEach(f => p[f] = mv(p[f]));
+        if (p.cur && p.cur.m === m && p.cur.s >= at) p.cur = { m, s: p.cur.s + 1 };
+      }
+      p.v = v;
+    }
+    return p;
   }
   try { const raw = localStorage.getItem(LS); if (raw) { P = migrateV2(Object.assign(blank(), JSON.parse(raw))); localStorage.setItem(LS, JSON.stringify(P)); } } catch (e) { }
   const newId = () => crypto.randomUUID ? crypto.randomUUID() : "10000000-1000-4000-8000-100000000000".replace(/[018]/g, c => (c ^ crypto.getRandomValues(new Uint8Array(1))[0] & 15 >> c / 4).toString(16));

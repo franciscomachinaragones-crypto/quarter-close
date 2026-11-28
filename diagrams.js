@@ -443,5 +443,77 @@
   };
   D.accessflow.modes = [["internal", "Internal data"], ["confidential", "Confidential data"]];
 
+  D.bridge = () => {
+    const y = v => 250 - (v - 905) * 8;
+    const S = [["Treasury dashboard", 912.4, "total"], ["Scope: undrawn", 9.4], ["Valuation timing", 2.2], ["Cut-off date", 1.9], ["FX source", -0.8], ["Unexplained", 0], ["IC deck", 925.1, "total"]];
+    let b = `<text x="20" y="24" class="t-s">RECONCILIATION BRIDGE · AUM, USD bn · from the Treasury figure to the IC deck figure</text>`;
+    b += `<path class="ln" d="M 40 250 L 790 250"/><text x="40" y="268" class="t-s">axis starts at 905</text>`;
+    let run = 0; const bw = 78, gap = 28;
+    S.forEach((s, i) => {
+      const x = 50 + i * (bw + gap);
+      let top, bot, cls, lab;
+      if (s[2] === "total") { top = y(s[1]); bot = 250; cls = "bx-a"; lab = s[1].toFixed(1); run = s[1]; }
+      else { const a = run, c = run + s[1]; top = y(Math.max(a, c)); bot = y(Math.min(a, c)); cls = s[1] > 0 ? "bx-soft" : s[1] < 0 ? "bx-warn" : "bx-ok"; lab = (s[1] > 0 ? "+" : s[1] < 0 ? "−" : "±") + Math.abs(s[1]).toFixed(1); run = c; }
+      const h = Math.max(3, bot - top);
+      b += `<rect class="${cls}" x="${x}" y="${top}" width="${bw}" height="${h}" rx="4"/>`;
+      b += `<text x="${x + bw / 2}" y="${top - 8}" text-anchor="middle" class="t-b">${lab}</text>`;
+      const words = s[0].split(" "); const l1 = words.slice(0, Math.ceil(words.length / 2)).join(" "), l2 = words.slice(Math.ceil(words.length / 2)).join(" ");
+      b += `<text x="${x + bw / 2}" y="286" text-anchor="middle" class="t-s">${esc(l1)}</text><text x="${x + bw / 2}" y="300" text-anchor="middle" class="t-s">${esc(l2)}</text>`;
+      if (i < S.length - 1) b += `<path class="flow" d="M ${x + bw} ${y(run)} L ${x + bw + gap} ${y(run)}"/>`;
+    });
+    return svg(800, 310, b, "Waterfall bridge from the Treasury AUM of 912.4 billion to the IC deck AUM of 925.1 billion: scope plus 9.4, valuation timing plus 2.2, cut-off plus 1.9, FX source minus 0.8, unexplained zero");
+  };
+
+  D.joins = (mode = "inner") => {
+    const L = mode === "fanout" ? { name: "VALUATIONS_Q3", cols: ["holding_id", "fair_value"], rows: [["H01", "23,650"], ["H06", "8,760"]] } : { name: "HOLDINGS", cols: ["holding_id", "company"], rows: [["H01", "Najd Energy Co"], ["H06", "Atlas Cloud Systems"], ["H21", "Oasis Ventures (new)"]] };
+    const R = mode === "fanout" ? { name: "DEAL_TEAM", cols: ["holding_id", "analyst"], rows: [["H01", "Sara"], ["H01", "Khalid"], ["H06", "Omar"]] } : { name: "VALUATIONS_Q3", cols: ["holding_id", "fair_value"], rows: [["H01", "23,650"], ["H06", "8,760"]] };
+    const RES = mode === "inner" ? [["H01", "Najd Energy Co", "23,650"], ["H06", "Atlas Cloud Systems", "8,760"]]
+      : mode === "left" ? [["H01", "Najd Energy Co", "23,650"], ["H06", "Atlas Cloud Systems", "8,760"], ["H21", "Oasis Ventures (new)", "NULL"]]
+        : [["H01", "23,650", "Sara"], ["H01", "23,650", "Khalid"], ["H06", "8,760", "Omar"]];
+    const resCols = mode === "fanout" ? ["holding_id", "fair_value", "analyst"] : ["holding_id", "company", "fair_value"];
+    const sql = mode === "inner" ? "FROM holdings h JOIN valuations_q3 v ON v.holding_id = h.holding_id" : mode === "left" ? "FROM holdings h LEFT JOIN valuations_q3 v ON v.holding_id = h.holding_id" : "FROM valuations_q3 v JOIN deal_team d ON d.holding_id = v.holding_id";
+    const tbl = (x, w, t, cols, rows, cx, hot) => {
+      let s = `<text x="${x}" y="40" class="t-b">${t}</text><rect class="bx" x="${x}" y="50" width="${w}" height="${36 + rows.length * 24}" rx="8"/>`;
+      cols.forEach((c, i) => s += `<text x="${x + cx[i]}" y="70" class="t-s t-b">${c}</text>`);
+      rows.forEach((r, j) => { if (hot && hot(r, j)) s += `<rect x="${x + 4}" y="${82 + j * 24}" width="${w - 8}" height="22" rx="4" style="fill:var(${hot(r, j)});opacity:.22"/>`; r.forEach((v, i) => s += `<text x="${x + cx[i]}" y="${98 + j * 24}" class="${i === 0 ? "t-mono t-b" : v === "NULL" ? "t-mono" : ""}" ${v === "NULL" ? 'style="fill:var(--bad);font-weight:700"' : ""}>${esc(v)}</text>`); });
+      return s;
+    };
+    let b = "";
+    b += tbl(10, 220, L.name, L.cols, L.rows, [10, 80], (r) => mode === "inner" && r[0] === "H21" ? "--bad" : mode === "left" && r[0] === "H21" ? "--warn" : null);
+    b += tbl(260, 190, R.name, R.cols, R.rows, [10, 90], (r) => mode === "fanout" && r[0] === "H01" ? "--warn" : null);
+    b += tbl(490, 300, "RESULT · " + RES.length + " rows", resCols, RES, [10, 80, mode === "fanout" ? 160 : 230], (r) => mode === "fanout" && r[0] === "H01" ? "--bad" : r[2] === "NULL" ? "--warn" : null);
+    b += `<path class="flow" d="M 452 110 L 486 110"/>`;
+    b += `<text x="10" y="196" class="t-mono">${esc(sql)}</text>`;
+    const msg = mode === "inner" ? ["INNER JOIN keeps only rows that match on both sides.", "H21 has no Q3 valuation yet, so it silently disappears from the result."]
+      : mode === "left" ? ["LEFT JOIN keeps every row of the left table.", "H21 stays, with NULL fair value: unknown, not zero. Now you can see the gap."]
+        : ["Fan-out: H01 has two analysts, so its valuation appears twice.", "SUM(fair_value) = 56,060 instead of 32,410. Same grain error as Module 2."];
+    b += `<rect class="${mode === "fanout" ? "bx-bad" : mode === "left" ? "bx-ok" : "bx-warn"}" x="10" y="210" width="780" height="54" rx="10"/>`;
+    b += `<text x="26" y="232" class="t-b">${esc(msg[0])}</text><text x="26" y="252">${esc(msg[1])}</text>`;
+    return svg(800, 274, b, mode === "inner" ? "Inner join of holdings and Q3 valuations drops the holding with no valuation" : mode === "left" ? "Left join keeps the holding with no valuation and shows NULL" : "Joining valuations to a deal team table with two analysts per holding duplicates the valuation");
+  };
+  D.joins.modes = [["inner", "INNER JOIN"], ["left", "LEFT JOIN"], ["fanout", "Fan-out trap"]];
+  D.joins.def = "inner";
+
+  D.apimcp = (mode = "mcp") => {
+    const H = ["Internal AI assistant", "Claude", "Cortex Agents"], S = ["Snowflake", "ERP (ledger)", "SharePoint", "Email"];
+    let b = "";
+    if (mode === "api") {
+      b += `<text x="10" y="24" class="t-s">WITHOUT A STANDARD · every harness needs its own integration with every system's API</text>`;
+      H.forEach((h, i) => { S.forEach((s, j) => b += `<path class="flow-bad" style="opacity:.75" d="M 220 ${76 + i * 80} C 400 ${76 + i * 80}, 400 ${66 + j * 62}, 570 ${66 + j * 62}"/>`); });
+      H.forEach((h, i) => b += box(20, 52 + i * 80, 200, 48, h, "harness", "bx"));
+      S.forEach((s, j) => b += box(570, 44 + j * 62, 210, 44, s, "its own API", "bx-soft"));
+      b += box(290, 286, 220, 40, "3 × 4 = 12 custom integrations", "each built and secured separately", "bx-bad");
+    } else {
+      b += `<text x="10" y="24" class="t-s">WITH MCP · each system publishes one MCP server; any MCP-compatible harness can use it</text>`;
+      H.forEach((h, i) => { b += box(20, 52 + i * 80, 170, 48, h, "MCP client inside", "bx"); b += `<path class="flow" d="M 190 ${76 + i * 80} L 300 176"/>`; });
+      b += `<rect class="bx-a" x="300" y="56" width="70" height="240" rx="12"/><text x="335" y="170" text-anchor="middle" class="t-b t-on">MCP</text><text x="335" y="188" text-anchor="middle" class="t-s" style="fill:var(--diag-on)">standard</text>`;
+      S.forEach((s, j) => { const yy = 44 + j * 62; b += `<path class="flow" d="M 370 176 L 430 ${yy + 22}"/>`; b += box(430, yy, 150, 44, "MCP server", s, "bx-soft"); b += `<path class="ln-b" d="M 580 ${yy + 22} L 620 ${yy + 22}"/>`; b += box(620, yy, 160, 44, s + " API", "the real door", "bx"); });
+      b += box(250, 300, 300, 34, "3 + 4 = 7 connections, one way to add tools", "", "bx-ok");
+    }
+    return svg(800, 344, b, mode === "api" ? "Without MCP, three harnesses each need a custom integration with four system APIs: twelve integrations" : "With MCP, harnesses connect through one standard to MCP servers, each of which wraps a system's API");
+  };
+  D.apimcp.modes = [["api", "Without MCP"], ["mcp", "With MCP"]];
+  D.apimcp.def = "api";
+
   window.DIAGRAMS = D;
 })();

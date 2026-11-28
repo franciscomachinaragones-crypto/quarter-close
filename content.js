@@ -30,7 +30,7 @@ window.COURSE = {
   modules: [
   /* ───────────────────────── DAY 1 ───────────────────────── */
   {
-    id: "m1", day: 1, n: 1, minutes: 60,
+    id: "m1", day: 1, n: 1, minutes: 65,
     title: "The Quarter Close begins",
     short: "Why Finance is a data function",
     objectives: ["See Finance as the last mile of a long data chain", "Name the stages of the data value chain", "Explain why three reports can show three different AUMs"],
@@ -52,12 +52,26 @@ window.COURSE = {
 </ol>
 <p>Three different AUMs usually means the chain split somewhere between <em>Refine</em> and <em>Define</em>. Each team made its own copy and its own rules.</p>`,
         stack: "In your stack, Capture is your ERP and custodian systems, Move/Store/Refine happen in Snowflake (with Snowpark for Python logic), Define is the semantic layer, and Use is Excel, BI, Streamlit apps and Cortex AI." },
+      { kind: "concept", title: "Why numbers diverge: the reconciliation bridge", diagram: "bridge",
+        html: `<p>When two reports disagree, Finance already has a tool for it: the <strong>reconciliation bridge</strong> (a waterfall). It starts from one figure, adds or subtracts each cause of difference, and lands on the other figure. A good bridge leaves nothing unexplained.</p>
+<p>Noura builds one from the Treasury dashboard (USD 912.4 bn) to the IC deck (USD 925.1 bn). Four causes explain the whole gap:</p>
+<div class="tbl-wrap"><table class="t">
+<thead><tr><th>Cause</th><th>What differs</th><th>Effect</th><th>Question to ask the report owner</th></tr></thead>
+<tbody>
+<tr><td><b>Scope</b></td><td>The IC deck includes committed but undrawn capital</td><td>+9.4</td><td>What exactly is included in "AUM"?</td></tr>
+<tr><td><b>Valuation timing</b></td><td>Treasury rolls forward Q2 marks for private assets; the IC deck uses Q3 marks</td><td>+2.2</td><td>Which valuation round does each holding use?</td></tr>
+<tr><td><b>Cut-off date</b></td><td>Listed prices taken on different days around quarter-end</td><td>+1.9</td><td>At which date and time are prices taken?</td></tr>
+<tr><td><b>FX source</b></td><td>Different rate providers for non-USD holdings</td><td>−0.8</td><td>Which FX source and fixing time?</td></tr>
+</tbody></table></div>
+<p>The regulatory return (USD 918.7 bn) sits in between: it includes Q3 marks but excludes undrawn capital. Each figure is right for its own definition.</p>
+<div class="callout">${ICON.info}<div><b>Bridges treat the symptom.</b> Every quarter someone rebuilds this bridge by hand. Lineage shows <em>where</em> each figure split; a governed definition (the semantic layer, Day 2) removes the need for the bridge. If a bridge ever has an "unexplained" bar, that is where data errors usually hide.</div></div>` },
       { kind: "lab", title: "Trace the number", lab: "lineage",
         html: `<p>Pick the AUM figure from the Investment Committee deck and rebuild its journey. Put the stages in the order the data actually travels. Then answer the question underneath: where did the three AUMs split?</p>` },
       { kind: "check", title: "Quick check",
         questions: [
           { q: "Treasury and the IC deck show different AUMs for the same quarter. What is the most likely cause?", options: ["One of the teams made a calculation error", "Each team applied its own rules (cut-off, FX, scope) on its own copy of the data", "Snowflake returned different results to different users", "The source system was down"], answer: 1, why: "Different numbers for the same concept almost always come from different definitions applied to separate copies, not from errors. That is a definition and governance problem, which is exactly what this course addresses." },
-          { q: "In the data value chain, where is business meaning such as 'AUM = fair value of drawn positions at month-end FX' attached?", options: ["Capture", "Move", "Define", "Use"], answer: 2, why: "The Define stage (the semantic layer) is where business definitions live. If it is missing, every consumer invents their own." }
+          { q: "In the data value chain, where is business meaning such as 'AUM = fair value of drawn positions at month-end FX' attached?", options: ["Capture", "Move", "Define", "Use"], answer: 2, why: "The Define stage (the semantic layer) is where business definitions live. If it is missing, every consumer invents their own." },
+          { q: "Treasury shows AUM of 912.4 and the IC deck 925.1 for the same quarter. What is the most useful first step?", options: ["Average the two figures and report 918.75", "Build a reconciliation bridge that explains the gap cause by cause, until nothing is unexplained", "Use the higher figure because it is more recent", "Ask IT to fix the database"], answer: 1, why: "A bridge turns 'the numbers don't tie' into named causes (scope, timing, cut-off, FX) that each owner can confirm." }
         ] },
       { kind: "harness", title: "Ask your harness",
         prompts: [
@@ -66,10 +80,10 @@ window.COURSE = {
         ] },
       { kind: "reflect", title: "Your starting point", prompt: "Think of one number in your own work that people regularly argue about. What is it, and which stage of the chain do you think causes the disagreement?" }
     ],
-    notes: ["0–10′ Welcome, 3-day map, how the platform works (progress is saved; they resume where they left off).", "10–20′ The three AUMs story. Ask the room: 'Which number have you had to reconcile this year?' Collect 3 examples.", "20–35′ Value chain diagram. Keep it non-technical: each stage = a question ('Who captured it? Who changed it?').", "35–50′ Trace-the-number lab in pairs (breakout rooms), then debrief.", "50–60′ Harness prompts: everyone runs prompt 1 on a real report for 10 minutes."]
+    notes: ["New step 3 (reconciliation bridge): build it live from the three AUMs. Ask: which bar would you investigate first? The unexplained bar is where data errors hide.", "0–10′ Welcome, 3-day map, how the platform works (progress is saved; they resume where they left off).", "10–20′ The three AUMs story. Ask the room: 'Which number have you had to reconcile this year?' Collect 3 examples.", "20–35′ Value chain diagram. Keep it non-technical: each stage = a question ('Who captured it? Who changed it?').", "35–50′ Trace-the-number lab in pairs (breakout rooms), then debrief.", "50–60′ Harness prompts: everyone runs prompt 1 on a real report for 10 minutes."]
   },
   {
-    id: "m2", day: 1, n: 2, minutes: 60,
+    id: "m2", day: 1, n: 2, minutes: 65,
     title: "Data fundamentals for finance",
     short: "Tables, grain, facts, dimensions, quality",
     objectives: ["Read a table like a data engineer: rows, columns, keys, grain", "Tell facts from dimensions in a star schema", "Recognise the six dimensions of data quality"],
@@ -134,7 +148,7 @@ window.COURSE = {
     notes: ["Use a real Excel analogy for grain: 'a pivot over a sheet that has the same item in several months'.", "Star schema: draw it as a pivot table first, then reveal the diagram.", "New step 4 (real rows): after the animated star, switch the drawing to 'The tables', ask 'what is one row?' for each table, then show 'Fair value by sector, Q3' and finally 'Same query, no quarter filter'. Bridge to the M2 Excel if you use it live.", "DQ Detective: give 8 minutes solo, then reveal answers together. Ask who has seen a units error (thousands vs millions) in production: there is always someone."]
   },
   {
-    id: "m3", day: 1, n: 3, minutes: 60,
+    id: "m3", day: 1, n: 3, minutes: 65,
     title: "How data moves: architecture 101",
     short: "Sources, ingestion, storage, transformation, serving",
     objectives: ["Describe the layers of a modern data platform", "Explain batch vs streaming with a finance example", "Place NiFi, Kafka, Spark, Snowflake and Snowpark on the map", "Follow a data engineer building a tested pipeline in Snowpark"],
@@ -191,7 +205,7 @@ window.COURSE = {
     notes: ["Optional: if the virtual lab (NiFi/Kafka/Spark/Jupyter/OpenMetadata) is confirmed, demo a NiFi flow landing a custodian CSV, 5 minutes max.", "Pipeline lab: individual, 6 minutes. Most common mistake: putting the semantic layer before transformation.", "Snowpark demo (step 6, after the quick check): 10 minutes. Share your screen and run the cells together. Stop at cell 5 and poll the room on the H13 decision before revealing the answer. Key message: every line of the engineer's code is a business rule Finance can own.", "Keep the vocabulary table on screen during the debrief."]
   },
   {
-    id: "m4", day: 1, n: 4, minutes: 60,
+    id: "m4", day: 1, n: 4, minutes: 65,
     title: "Data governance that enables",
     short: "Ownership, catalog, lineage, access, contracts",
     objectives: ["Explain the roles of data owner and data steward", "Follow an access request from user to steward to owner", "Use a catalog and lineage to judge whether to trust a table", "Apply classification, role-based access and masking"],
@@ -290,7 +304,7 @@ window.COURSE = {
 
   /* ───────────────────────── DAY 2 ───────────────────────── */
   {
-    id: "m5", day: 2, n: 5, minutes: 60,
+    id: "m5", day: 2, n: 5, minutes: 65,
     title: "Open data architecture & data products",
     short: "From silos to governed self-service",
     objectives: ["Contrast centralised, siloed and data-product architectures", "Describe what makes a data product", "Explain how areas get controlled access to their data"],
@@ -318,6 +332,28 @@ window.COURSE = {
 </div>
 <h3>One product, many doors</h3>
 <p>Once a product exists, every area can connect it to the tool it prefers: a BI report, an Excel live connection, a SQL worksheet, a Python notebook, a Streamlit app, or an AI agent. Same data, same definitions, same policies.</p>` },
+      { kind: "concept", title: "A data product has a life cycle",
+        html: `<p>A data product is not a one-off extract. Like any product it is proposed, built, launched, supported, improved and eventually retired. Each stage has an owner and a clear output.</p>
+<ol>
+<li><strong>Propose.</strong> A real consumer need and a named owner. "Finance and Risk both need official quarter-end valuations."</li>
+<li><strong>Design.</strong> The data contract: grain, definitions, freshness, quality rules, classification.</li>
+<li><strong>Build.</strong> The pipeline and its automated tests (you saw Omar do this in Snowpark).</li>
+<li><strong>Publish.</strong> Listed in the catalog, with an access path and a request flow.</li>
+<li><strong>Operate.</strong> Freshness and quality monitored against the promise (SLA). Incidents are announced to consumers, not discovered by them.</li>
+<li><strong>Evolve.</strong> Changes are versioned. Consumers get notice before anything breaks.</li>
+<li><strong>Retire.</strong> A deprecation date, consumers migrated, then switched off.</li>
+</ol>
+<div class="tbl-wrap"><table class="t">
+<thead><tr><th>Change</th><th>Type</th><th>What the owner must do</th></tr></thead>
+<tbody>
+<tr><td>Add a new optional column</td><td>Non-breaking</td><td>Document it and announce it</td></tr>
+<tr><td>Fix a wrong value</td><td>Non-breaking (but announce)</td><td>Log the correction and its impact</td></tr>
+<tr><td>Rename or remove a column</td><td>Breaking</td><td>New version, both versions in parallel, notice period</td></tr>
+<tr><td>Change a definition (e.g. include undrawn capital)</td><td>Breaking</td><td>New version, owner approval, consumers confirm</td></tr>
+<tr><td>Change the grain</td><td>Breaking</td><td>New product or new version, never silently</td></tr>
+</tbody></table></div>
+<p style="margin-top:14px"><strong>Share, don't copy.</strong> Modern platforms let a consumer query the provider's live product without receiving a file (in Snowflake: secure data sharing and internal listings). Nothing is duplicated, the owner can revoke access, and everyone sees the same version. Every extract emailed "just this once" is a future fourth AUM.</p>
+<p><strong>How to tell a product is working:</strong> number of consumers, percentage of days the freshness promise was met, open incidents, and how often people still ask for extracts.</p>` },
       { kind: "concept", title: "Case study: IE Data 2.0", live: true,
         html: `<div class="callout">${ICON.mic}<div><b>Instructor-led segment.</b> Your instructor will walk through how IE University is building its open data architecture, <em>Data 2.0</em>, to connect governed data to each area so they can work on it in their own workspace.</div></div>
 <p>As you listen, note answers to these questions in the reflection box at the end of this module:</p>
@@ -333,7 +369,8 @@ window.COURSE = {
       { kind: "check", title: "Quick check",
         questions: [
           { q: "In an open, governed data architecture, what does 'open' mean?", options: ["Everyone can see all data", "Data is published on the internet", "Data is discoverable and reachable through standard paths, with access controlled by policy", "There is no central platform"], answer: 2, why: "Open means discoverable and accessible through standard interfaces. Control comes from policies enforced by the platform." },
-          { q: "Which is the best sign that a dataset is a real data product?", options: ["It is stored in Snowflake", "It has a named owner, documentation, published quality checks and stable access", "It is very large", "It was built by IT"], answer: 1, why: "Ownership, documentation, quality and stable access are what make it a product." }
+          { q: "Which is the best sign that a dataset is a real data product?", options: ["It is stored in Snowflake", "It has a named owner, documentation, published quality checks and stable access", "It is very large", "It was built by IT"], answer: 1, why: "Ownership, documentation, quality and stable access are what make it a product." },
+          { q: "The owner of the valuations data product wants to start including undrawn capital in fair value. What should happen?", options: ["Change it overnight: the new definition is better", "Publish it as a new version, keep the old one in parallel for a notice period, and have consumers confirm before the old one is retired", "Send an email to the team and change it next quarter", "Let each consumer decide whether to adjust the figure in their own report"], answer: 1, why: "A definition change is a breaking change: versioned, announced, run in parallel, then the old version is retired on a set date." }
         ] },
       { kind: "harness", title: "Ask your harness",
         prompts: [
@@ -341,10 +378,10 @@ window.COURSE = {
         ] },
       { kind: "reflect", title: "Notes on IE Data 2.0", prompt: "What is the one idea from the IE Data 2.0 case that you would apply first in your organisation, and what would stop it?" }
     ],
-    notes: ["Segment 'IE Data 2.0': 15–20 minutes, your own material. Suggested arc: starting point (silos) → architecture → access model per area → workspace → agents on top → results.", "Bridge explicitly from Day 1: data products = governance made usable.", "Canvas lab: pairs, 8 minutes."]
+    notes: ["New step 4 (life cycle): spend most time on breaking vs non-breaking changes; ask who has been hit by a column that changed without notice.", "Segment 'IE Data 2.0': 15–20 minutes, your own material. Suggested arc: starting point (silos) → architecture → access model per area → workspace → agents on top → results.", "Bridge explicitly from Day 1: data products = governance made usable.", "Canvas lab: pairs, 8 minutes."]
   },
   {
-    id: "m6", day: 2, n: 6, minutes: 60,
+    id: "m6", day: 2, n: 6, minutes: 65,
     title: "Semantic models & ontologies",
     short: "One definition, many consumers",
     objectives: ["Explain what a semantic layer is and why it fixes 'three AUMs'", "Write a metric definition", "Read a simple ontology of the fund's business"],
@@ -361,16 +398,46 @@ window.COURSE = {
 </ul>
 <p>This is also what makes AI useful on data. When an agent is asked "what was AUM in Q3?", it should not guess a formula. It should read the definition from the semantic layer.</p>`,
         stack: "Snowflake semantic views and Cortex Analyst semantic models (YAML files) describe tables, measures and business terms so that people and AI query with the same definitions." },
+      { kind: "concept", title: "Metrics that add up, and metrics that don't",
+        html: `<p>Defining a metric is not only writing its formula. You must also say <strong>how it may be aggregated</strong>: across holdings, across sectors and, above all, across time. Every finance metric falls into one of three families.</p>
+<div class="tbl-wrap"><table class="t">
+<thead><tr><th>Family</th><th>Rule</th><th>Finance examples</th></tr></thead>
+<tbody>
+<tr><td><b>Additive</b></td><td>Can be summed across every dimension, including time</td><td>Cash flows, capital calls, distributions, fees, expenses</td></tr>
+<tr><td><b>Semi-additive</b></td><td>Can be summed across holdings and sectors, <em>not</em> across time: take the closing (or average) value</td><td>AUM, NAV, fair value, cash balance, headcount</td></tr>
+<tr><td><b>Non-additive</b></td><td>Never summed or simply averaged: recompute from the components</td><td>Returns %, IRR, TVPI, margins, ratios, FX rates</td></tr>
+</tbody></table></div>
+<p><strong>Semi-additive in practice.</strong> Portfolio fair value is 130,960 at the end of Q2 and 132,120 at the end of Q3 (USD m). The half-year figure is <b>132,120</b>, the closing balance. Adding the two quarters gives 263,080, a number that means nothing. It is the grain error of Module 2, applied to time.</p>
+<p><strong>Non-additive in practice.</strong> Fund A returns 20% on USD 100 m; Fund B returns 5% on USD 900 m. The simple average is 12.5%. The real return is (20 + 45) / 1,000 = <b>6.5%</b>. Ratios must be rebuilt from their numerator and denominator.</p>
+<p>This is why a semantic layer stores the aggregation rule <em>with</em> the metric, so neither a person nor an AI agent can add up balances across quarters by accident:</p>
+<pre class="code"><span class="c"># semantic model excerpt (illustrative YAML)</span>
+<span class="k">metrics</span>:
+  - <span class="k">name</span>: aum_usd_m
+    <span class="k">description</span>: Fair value of drawn positions at quarter-end, USD m
+    <span class="k">expr</span>: SUM(fair_value_usd_m)
+    <span class="k">aggregation_over_time</span>: last_value   <span class="c"># semi-additive</span>
+  - <span class="k">name</span>: portfolio_return_pct
+    <span class="k">expr</span>: SUM(gain_usd_m) / SUM(opening_value_usd_m)   <span class="c"># non-additive: rebuilt</span></pre>` },
       { kind: "concept", title: "Ontologies: a map of the business", diagram: "ontology",
         html: `<p>An <strong>ontology</strong> is a formal map of the things in your business and how they relate. Where a semantic layer defines metrics, an ontology defines meaning and relationships across the whole organisation.</p>
 <p>For a fund: a <em>Fund</em> <strong>holds</strong> <em>Investments</em>; an Investment <strong>is in</strong> a <em>Portfolio Company</em>; a Company <strong>belongs to</strong> a <em>Sector</em> and <strong>operates in</strong> a <em>Region</em>; a <em>Valuation</em> <strong>measures</strong> an Investment <strong>at</strong> a <em>Date</em>, <strong>in</strong> a <em>Currency</em>.</p>
-<p>Written down, this map lets systems (and AI agents) reason: "show me all exposure to the energy sector across all funds" becomes a walk through the graph instead of a hunt through files. Knowledge graphs are databases built on this idea.</p>` },
+<p>Written down, this map lets systems (and AI agents) reason: "show me all exposure to the energy sector across all funds" becomes a walk through the graph instead of a hunt through files. Knowledge graphs are databases built on this idea.</p>
+<div class="tbl-wrap" style="margin-top:14px"><table class="t">
+<thead><tr><th>Term</th><th>What it is</th><th>Example</th></tr></thead>
+<tbody>
+<tr><td><b>Business glossary</b></td><td>Agreed definitions of words</td><td>"Fair value: the price at which an asset would change hands at the measurement date"</td></tr>
+<tr><td><b>Taxonomy</b></td><td>A hierarchy of categories</td><td>Asset class › Private equity › Growth</td></tr>
+<tr><td><b>Semantic layer</b></td><td>Metrics and dimensions defined as code over the tables</td><td>AUM = closing fair value of drawn positions</td></tr>
+<tr><td><b>Ontology</b></td><td>Things, and how they relate, across the organisation</td><td>Fund holds Investment in Company</td></tr>
+<tr><td><b>Knowledge graph</b></td><td>A database that stores the ontology with real data in it</td><td>All 20 holdings linked to sectors, funds and valuations</td></tr>
+</tbody></table></div>` },
       { kind: "lab", title: "Ontology Builder & metric definition", lab: "ontology",
         html: `<p>Part 1: connect the entities of the fund's ontology by choosing the right relationship for each pair. Part 2: write the official definition of <b>Unrealized Gain</b> so that a person and an AI agent would compute it the same way.</p>` },
       { kind: "check", title: "Quick check",
         questions: [
           { q: "Why does a semantic layer help AI agents answer data questions correctly?", options: ["It makes queries faster", "It gives the agent the official definitions instead of letting it guess formulas", "It hides all the data from the agent", "It translates the data into Arabic"], answer: 1, why: "Grounding an agent on governed definitions is the difference between a correct answer and a plausible one." },
-          { q: "Which is a relationship in an ontology?", options: ["Fair value", "Portfolio Company — belongs to → Sector", "USD", "Q3 2026"], answer: 1, why: "Ontologies are made of entities and the relationships between them." }
+          { q: "Which is a relationship in an ontology?", options: ["Fair value", "Portfolio Company — belongs to → Sector", "USD", "Q3 2026"], answer: 1, why: "Ontologies are made of entities and the relationships between them." },
+          { q: "Portfolio fair value is 130,960 at the end of Q2 and 132,120 at the end of Q3. What is the fair value to report for the half-year?", options: ["263,080, the sum of both quarters", "131,540, the average of both quarters", "132,120, the closing balance at the end of the period", "It cannot be calculated"], answer: 2, why: "Fair value is a balance (semi-additive): you add it across holdings, never across time. The period figure is the closing value." }
         ] },
       { kind: "harness", title: "Ask your harness",
         prompts: [
@@ -379,10 +446,10 @@ window.COURSE = {
         ] },
       { kind: "reflect", title: "Your contested metric", prompt: "Which metric in your area has more than one definition today? Write the definition you think should be official." }
     ],
-    notes: ["Connect back to the three AUMs: the semantic layer is the structural fix.", "Ontologies: avoid theory. The graph diagram plus the 'energy exposure' example is enough.", "Metric definition lab: compare two or three answers on screen; discuss FX and cut-off choices."]
+    notes: ["New step 3 (additivity): the half-year AUM question always splits the room. Then show the weighted vs simple average of returns.", "Connect back to the three AUMs: the semantic layer is the structural fix.", "Ontologies: avoid theory. The graph diagram plus the 'energy exposure' example is enough.", "Metric definition lab: compare two or three answers on screen; discuss FX and cut-off choices."]
   },
   {
-    id: "m7", day: 2, n: 7, minutes: 60,
+    id: "m7", day: 2, n: 7, minutes: 65,
     title: "Talking to data: SQL",
     short: "SELECT, WHERE, GROUP BY, JOIN",
     objectives: ["Read and write basic SQL queries", "Aggregate with GROUP BY and order results", "Join two tables on a shared key"],
@@ -404,12 +471,37 @@ window.COURSE = {
 <span class="k">FROM</span>   valuations v
 <span class="k">JOIN</span>   holdings h <span class="k">ON</span> h.holding_id = v.holding_id
 <span class="k">WHERE</span>  v.quarter = <span class="s">'2026-Q3'</span>;</pre>` },
+      { kind: "concept", title: "Joins, NULLs and the checks that save you", diagram: "joins",
+        html: `<p>Most wrong SQL answers do not come from syntax errors. They come from joins that lose or duplicate rows, and from missing values treated as zeros. Use the three views under the drawing.</p>
+<div class="kv">
+<div><b>INNER JOIN</b><span>Keeps only rows that match on both sides. Anything without a match disappears silently.</span></div>
+<div><b>LEFT JOIN</b><span>Keeps every row of the first table. Where nothing matches, the columns from the second table are NULL.</span></div>
+<div><b>NULL</b><span>Means <em>unknown</em>, not zero. <code>SUM</code> and <code>AVG</code> skip NULLs; <code>COUNT(*)</code> counts rows, <code>COUNT(column)</code> counts non-NULL values.</span></div>
+<div><b>Fan-out</b><span>Joining to a table with several rows per key repeats your amounts. It is the grain problem of Module 2 again.</span></div>
+</div>
+<p><strong>Two more keywords you will meet.</strong> <code>COUNT(DISTINCT holding_id)</code> counts each holding once, however many rows it has. <code>HAVING</code> filters <em>after</em> grouping, while <code>WHERE</code> filters before:</p>
+<pre class="code"><span class="k">SELECT</span> h.sector, <span class="k">COUNT</span>(<span class="k">DISTINCT</span> h.holding_id) <span class="k">AS</span> holdings, <span class="k">SUM</span>(v.fair_value_musd) <span class="k">AS</span> fv
+<span class="k">FROM</span> holdings h
+<span class="k">LEFT JOIN</span> valuations v <span class="k">ON</span> v.holding_id = h.holding_id <span class="k">AND</span> v.quarter = <span class="s">'2026-Q3'</span>
+<span class="k">GROUP BY</span> h.sector
+<span class="k">HAVING</span> <span class="k">SUM</span>(v.fair_value_musd) &gt; 10000   <span class="c">-- sectors above USD 10 bn</span>
+<span class="k">ORDER BY</span> fv <span class="k">DESC</span>;</pre>
+<p style="margin-top:14px"><strong>Six checks before you trust any query</strong>, whether you wrote it or an AI did:</p>
+<ol>
+<li>State the grain of the result: what is one row?</li>
+<li>Count rows before and after each join. More rows than expected means fan-out; fewer means an inner join dropped something.</li>
+<li>Reconcile the total to a figure you already trust (last pack, the source system).</li>
+<li>Look for NULLs and decide what they mean.</li>
+<li>Check the period filter: right quarter, right date column.</li>
+<li>Spot-check three rows by hand.</li>
+</ol>` },
       { kind: "lab", title: "SQL Lab: the portfolio", lab: "sql",
         html: `<p>This is a live SQL engine running in your browser, loaded with a synthetic portfolio of 20 holdings and 8 quarters of valuations. Solve the five challenges. Each one is checked automatically against the expected result. Use <b>Hint</b> if you get stuck; there is no penalty.</p>` },
       { kind: "check", title: "Quick check",
         questions: [
           { q: "Which clause filters rows before they are grouped?", options: ["ORDER BY", "WHERE", "GROUP BY", "SELECT"], answer: 1, why: "WHERE filters rows. (HAVING filters groups after aggregation.)" },
-          { q: "What does a JOIN need to combine two tables correctly?", options: ["The same number of rows", "A shared key, such as holding_id", "The same column names everywhere", "Both tables in the same file"], answer: 1, why: "Rows are matched on a key. A wrong or non-unique key duplicates rows, which is another grain error." }
+          { q: "What does a JOIN need to combine two tables correctly?", options: ["The same number of rows", "A shared key, such as holding_id", "The same column names everywhere", "Both tables in the same file"], answer: 1, why: "Rows are matched on a key. A wrong or non-unique key duplicates rows, which is another grain error." },
+          { q: "You LEFT JOIN holdings to the Q3 valuations. One new holding has no Q3 valuation yet. What do you see in the result?", options: ["The holding is dropped from the result", "The holding appears once, with NULL fair value", "The holding appears with fair value 0", "The query fails"], answer: 1, why: "A LEFT JOIN keeps every row of the first table; missing values are NULL (unknown), not zero. An INNER JOIN would have dropped it silently." }
         ] },
       { kind: "harness", title: "Ask your harness",
         prompts: [
@@ -418,10 +510,10 @@ window.COURSE = {
         ] },
       { kind: "reflect", title: "Your first real query", prompt: "Write in plain words a question from your job you would like to answer with SQL. Which tables would you need?" }
     ],
-    notes: ["Do challenge 1 live together. Then 15 minutes of individual work.", "Most common errors: missing GROUP BY column, string quotes, quarter format '2026-Q3'.", "Show how an AI harness writes SQL, but insist on 'state the grain and the checks'."]
+    notes: ["New step 3 (joins and checks): run the three diagram views, then make the six-point review checklist the rule for any query written by AI.", "Do challenge 1 live together. Then 15 minutes of individual work.", "Most common errors: missing GROUP BY column, string quotes, quarter format '2026-Q3'.", "Show how an AI harness writes SQL, but insist on 'state the grain and the checks'."]
   },
   {
-    id: "m8", day: 2, n: 8, minutes: 60,
+    id: "m8", day: 2, n: 8, minutes: 65,
     title: "From data to insight: workspace & ML",
     short: "Notebooks, apps, forecasting, anomalies",
     objectives: ["Choose the right workspace tool: worksheet, notebook, app, report", "Understand forecasting and anomaly detection conceptually", "Read the output of an ML forecast critically"],
@@ -456,13 +548,32 @@ st.line_chart(df, x=<span class="s">"QUARTER"</span>, y=<span class="s">"FV"</sp
 <span class="k">CALL</span> opex_model!FORECAST(FORECASTING_PERIODS => 6);
 
 <span class="k">CREATE</span> SNOWFLAKE.ML.ANOMALY_DETECTION opex_anomalies(...);</pre>` },
+      { kind: "concept", title: "Is the model any good? Testing forecasts and alerts",
+        html: `<p>A model that produces a nice chart is not necessarily a good model. Before a forecast or an anomaly alert reaches a decision, ask how it was tested.</p>
+<p><strong>Testing a forecast: the backtest.</strong> Hide the last 6 or 12 months, let the model forecast them from the earlier data, and compare with what actually happened.</p>
+<div class="kv">
+<div><b>Average error</b><span>How far off it was, in money (MAE) or in percent (MAPE). "On average we miss monthly opex by 2.1%."</span></div>
+<div><b>Beat the naive baseline</b><span>Compare with "same as last year" or "same as last month". A model that cannot beat that is not worth running.</span></div>
+<div><b>Honest intervals</b><span>An 80% prediction interval should contain about 8 out of 10 actual values. If it contains all of them, it is too wide to help; if half, it is overconfident.</span></div>
+<div><b>Watch for breaks</b><span>Acquisitions, a new accounting rule or a reorganisation change the pattern. The model needs to be told, or retrained.</span></div>
+</div>
+<p style="margin-top:14px"><strong>Two classic traps.</strong> <em>Overfitting</em>: the model memorises the past, including its noise, and forecasts badly. <em>Leakage</em>: information that would not have been available at the time sneaks into the training data, so the backtest looks better than reality.</p>
+<p><strong>Tuning an anomaly alert.</strong> Every alert threshold is a trade-off between two kinds of mistake:</p>
+<div class="tbl-wrap"><table class="t">
+<thead><tr><th></th><th>Something really was wrong</th><th>Nothing was wrong</th></tr></thead>
+<tbody>
+<tr><td><b>Flagged</b></td><td>Useful alert</td><td><b>False alarm</b>: analyst time wasted, people stop reading alerts</td></tr>
+<tr><td><b>Not flagged</b></td><td><b>Missed issue</b>: the error reaches the report</td><td>Correct silence</td></tr>
+</tbody></table></div>
+<p style="margin-top:14px">A more sensitive model catches more issues but raises more false alarms. Set the threshold by the cost of each mistake: for payments, missing a problem is expensive; for routine opex, false alarms are the bigger cost. Then review the alerts every month and adjust.</p>` },
       { kind: "lab", title: "Forecast & Anomaly Lab", lab: "ml",
         html: `<p>Here are 36 months of the fund's operating expenses (synthetic). Use the controls: change the anomaly sensitivity, switch the forecast on, widen the confidence level. Then answer the three questions in the lab. They test the judgement a finance professional must keep when reading ML output.</p>` },
       { kind: "check", title: "Quick check",
         questions: [
           { q: "An anomaly detector flags March. What should you conclude?", options: ["March contains an error and must be corrected", "March is unusual compared with the learned pattern and deserves investigation", "The model is broken", "March should be removed from the data"], answer: 1, why: "A flag is a prompt to investigate. It may be a real event (a one-off payment), a data error, or a pattern the model hasn't seen." },
           { q: "Why does a forecast come with a prediction interval?", options: ["To look more scientific", "Because the future is uncertain; the interval shows a plausible range", "Because the model failed", "Intervals are only for stock prices"], answer: 1, why: "A forecast without a range hides its uncertainty. Read the width of the band as much as the line." },
-          { q: "A colleague needs to let 30 people pick a sector and see a chart. Which tool fits best?", options: ["A SQL worksheet", "A Streamlit app", "A raw CSV export", "An email"], answer: 1, why: "Interactive tools for many colleagues are exactly what Streamlit apps are for." }
+          { q: "A colleague needs to let 30 people pick a sector and see a chart. Which tool fits best?", options: ["A SQL worksheet", "A Streamlit app", "A raw CSV export", "An email"], answer: 1, why: "Interactive tools for many colleagues are exactly what Streamlit apps are for." },
+          { q: "A colleague shows you a new opex forecast model with a convincing chart. What is the best way to know if it is any good?", options: ["Check that the chart looks smooth", "Backtest it: forecast months it has not seen, compare with actuals, and check that it beats a 'same as last year' baseline", "Use the most complex algorithm available", "Ask the model how confident it is"], answer: 1, why: "A backtest against actuals and a naive baseline is the honest test. A model that cannot beat 'same as last year' adds nothing." }
         ] },
       { kind: "harness", title: "Ask your harness",
         prompts: [
@@ -471,12 +582,12 @@ st.line_chart(df, x=<span class="s">"QUARTER"</span>, y=<span class="s">"FV"</sp
         ] },
       { kind: "reflect", title: "Day 2 wrap-up", prompt: "Which recurring analysis in your team could become a Streamlit app or a forecast? What would it save?" }
     ],
-    notes: ["Optional Jupyter/Snowflake Notebook demo (5′) if the environment is available.", "ML lab: 12 minutes. Debrief around question 3 of the lab: 'is the December spike an anomaly or seasonality?'", "Close Day 2 and tease Day 3: 'tomorrow, an agent will run these queries for you, under the same governance'."]
+    notes: ["New step 4 (testing models): insist on the naive baseline. In the lab, connect the sensitivity slider to the false alarm vs missed issue table.", "Optional Jupyter/Snowflake Notebook demo (5′) if the environment is available.", "ML lab: 12 minutes. Debrief around question 3 of the lab: 'is the December spike an anomaly or seasonality?'", "Close Day 2 and tease Day 3: 'tomorrow, an agent will run these queries for you, under the same governance'."]
   },
 
   /* ───────────────────────── DAY 3 ───────────────────────── */
   {
-    id: "m9", day: 3, n: 9, minutes: 60,
+    id: "m9", day: 3, n: 9, minutes: 65,
     title: "Generative AI for finance data",
     short: "LLMs, context, grounding, RAG, Cortex AI",
     objectives: ["Explain how a large language model produces an answer", "Distinguish grounded from ungrounded answers", "Know the Cortex AI building blocks for data"],
@@ -504,13 +615,40 @@ st.line_chart(df, x=<span class="s">"QUARTER"</span>, y=<span class="s">"FV"</sp
   SNOWFLAKE.CORTEX.SUMMARIZE(memo_text)                         <span class="k">AS</span> summary,
   SNOWFLAKE.CORTEX.SENTIMENT(memo_text)                         <span class="k">AS</span> tone
 <span class="k">FROM</span> finance.docs.ic_memos <span class="k">WHERE</span> quarter = <span class="s">'2026-Q3'</span>;</pre>` },
+      { kind: "concept", title: "Writing prompts that hold up, and what never goes in one",
+        html: `<p>A good prompt for finance work has the same parts every time. You will use these patterns in the lab that follows.</p>
+<pre class="code"><span class="c"># ROLE</span>         You are a senior finance analyst preparing the Q3 pack.
+<span class="c"># CONTEXT</span>      Data (governed extract, USD m): [table]. Policy: variances above 5% are material.
+<span class="c"># TASK</span>         Explain the quarter-on-quarter movement in Technology fair value.
+<span class="c"># FORMAT</span>       A table of holdings with Q2, Q3 and % change, then 3 bullets for the CFO.
+<span class="c"># CONSTRAINTS</span>  Use ONLY the data above. If something is missing, say "Not in the data".
+               Show every calculation. Cite the rows you used. Do not guess causes.
+<span class="c"># EXAMPLE</span>      One line of the expected output, so the model copies the style.</pre>
+<p style="margin-top:14px"><strong>Know the model's limits.</strong></p>
+<ul>
+<li><strong>Arithmetic.</strong> Models predict text; they can make calculation slips. For numbers that matter, have the figures computed by SQL or a tool and use the model to explain them.</li>
+<li><strong>Knowledge cut-off.</strong> The model's general knowledge stops at a date. Anything recent must come from your data.</li>
+<li><strong>Variability.</strong> The same prompt can give different wording each time. For finance outputs, fix the format and ask for the calculation steps so results can be checked.</li>
+<li><strong>Long inputs.</strong> Details buried in the middle of a very long document can be missed. Point the model to the part that matters.</li>
+</ul>
+<p><strong>What may go into a prompt?</strong> Follow the data classification from Day 1:</p>
+<div class="tbl-wrap"><table class="t">
+<thead><tr><th>Classification</th><th>Where it may be used</th></tr></thead>
+<tbody>
+<tr><td><b>Public</b></td><td>Any approved AI tool</td></tr>
+<tr><td><b>Internal</b></td><td>Your organisation's internal AI assistant only</td></tr>
+<tr><td><b>Confidential</b></td><td>Only through the internal harness with governed access to the data product, never pasted into external tools</td></tr>
+<tr><td><b>Restricted</b></td><td>Never pasted. Only via a governed agent whose role masks or blocks it</td></tr>
+</tbody></table></div>
+<div class="callout" style="margin-top:14px">${ICON.info}<div><b>The safest prompt contains no data at all.</b> Instead of pasting figures, ask a governed harness to query the data product with your permissions. The access rules then apply automatically, and every query is logged.</div></div>` },
       { kind: "lab", title: "Prompt Lab: grounded vs ungrounded", lab: "prompt",
         html: `<p>Ask the same finance question twice: once with no data, once grounded on a governed extract. Compare the answers. Then improve the prompt with the patterns provided. Copy each prompt into your organisation's AI assistant (your harness) and paste the answers here to compare them.</p>` },
       { kind: "check", title: "Quick check",
         questions: [
           { q: "Why did the chatbot invent the 'USD 14.2 bn' figure?", options: ["It hacked the database", "It had no access to the data, so it produced plausible text", "It used last year's data", "LLMs are always wrong"], answer: 1, why: "Without the data in context, a model can only produce what sounds plausible." },
           { q: "Which approach fits 'what was Q3 fair value by sector?' best?", options: ["RAG over PDF memos", "Text-to-SQL over the governed valuations product and semantic model", "Asking a public chatbot", "Fine-tuning a model"], answer: 1, why: "Numbers in tables → text-to-SQL with a semantic model. Narrative in documents → RAG." },
-          { q: "What does 'the platform runs the SQL with the user's permissions' protect?", options: ["Speed", "That the AI cannot see more data than the person asking is allowed to", "The model's accuracy", "Costs"], answer: 1, why: "This is how governance from Day 1 carries into AI." }
+          { q: "What does 'the platform runs the SQL with the user's permissions' protect?", options: ["Speed", "That the AI cannot see more data than the person asking is allowed to", "The model's accuracy", "Costs"], answer: 1, why: "This is how governance from Day 1 carries into AI." },
+          { q: "Which of these should never be pasted into a prompt, even in your internal AI assistant?", options: ["The public sector classification of a holding", "A paragraph from the annual report", "Counterparty bank account details (restricted data)", "The structure of a table with values removed"], answer: 2, why: "Restricted data is never pasted. If an agent needs it, it reaches it through a governed role that masks or blocks it, and the access is logged." }
         ] },
       { kind: "harness", title: "Ask your harness",
         prompts: [
@@ -519,10 +657,10 @@ st.line_chart(df, x=<span class="s">"QUARTER"</span>, y=<span class="s">"FV"</sp
         ] },
       { kind: "reflect", title: "Where you'd trust AI", prompt: "Name one task in your work where you would trust a grounded AI answer today, and one where you wouldn't yet. Why?" }
     ],
-    notes: ["Keep the LLM explanation intuitive (next-token prediction, context window). No maths.", "Prompt Lab: if embedded AI is unavailable, participants use their internal harness. Ask 2–3 to share grounded vs ungrounded outputs.", "Prompt 2 of 'Ask your harness' is the bridge to M10: have everyone run it."]
+    notes: ["New step 4 (prompt patterns and safe use): show the anatomy on screen and agree the confidentiality rule for the class before the Prompt Lab.", "Keep the LLM explanation intuitive (next-token prediction, context window). No maths.", "Prompt Lab: if embedded AI is unavailable, participants use their internal harness. Ask 2–3 to share grounded vs ungrounded outputs.", "Prompt 2 of 'Ask your harness' is the bridge to M10: have everyone run it."]
   },
   {
-    id: "m10", day: 3, n: 10, minutes: 60,
+    id: "m10", day: 3, n: 10, minutes: 65,
     title: "Agents and the harness",
     short: "Model + tools + loop + guardrails",
     objectives: ["Define an agent and its loop", "Explain what a harness is, independent of any product", "Map the parts of your own internal harness"],
@@ -552,13 +690,54 @@ st.line_chart(df, x=<span class="s">"QUARTER"</span>, y=<span class="s">"FV"</sp
 <div><b>Human in the loop</b><span>Where a person reviews, approves or corrects.</span></div>
 </div>
 <p>When you evaluate any AI tool at work, ask about these seven layers. The model is only one of them.</p>` },
+      { kind: "concept", title: "How agents reach your systems: APIs, tools and MCP", diagram: "apimcp",
+        html: `<p>An agent is only useful if it can reach data and systems. Three words describe how, and they are often confused.</p>
+<div class="kv">
+<div><b>API</b><span><em>Application Programming Interface.</em> The official door a system offers to other software: a fixed list of requests it accepts and the answers it returns. Example: <code>GET /valuations?quarter=2026-Q3</code> returns the valuations as data.</span></div>
+<div><b>Tool</b><span>What an agent can call. The harness describes it to the model (name, purpose, inputs), the model decides to use it, and the harness executes it, very often by calling an API.</span></div>
+<div><b>MCP</b><span><em>Model Context Protocol.</em> An open standard for connecting AI harnesses to tools and data. A system publishes an MCP server once, and any MCP-compatible harness can discover and use its tools.</span></div>
+</div>
+<p style="margin-top:14px"><strong>An analogy.</strong> An API is a restaurant's menu: you cannot walk into the kitchen, but you can order anything on the menu, in the agreed format. Every restaurant has a different menu. MCP is like a universal plug (think USB-C): it does not cook anything itself, it simply lets any device connect to any charger in the same way.</p>
+<div class="tbl-wrap"><table class="t">
+<thead><tr><th></th><th>API</th><th>MCP</th></tr></thead>
+<tbody>
+<tr><td><b>Designed for</b></td><td>Programmers writing software</td><td>AI harnesses and the models inside them</td></tr>
+<tr><td><b>Described in</b></td><td>Technical documentation people read</td><td>Plain-language tool descriptions the model reads at run time</td></tr>
+<tr><td><b>Discovery</b></td><td>A developer reads the docs and writes code for each call</td><td>The harness asks the server "what tools do you have?" and lists them</td></tr>
+<tr><td><b>One per</b></td><td>System (each has its own)</td><td>Standard shared by all systems and harnesses</td></tr>
+<tr><td><b>Security</b></td><td>Keys or sign-in for each integration</td><td>The API's security, plus the harness's permissions and approvals</td></tr>
+</tbody></table></div>
+<p style="margin-top:14px"><strong>MCP does not replace APIs.</strong> An MCP server usually sits in front of an existing API and translates it into tools an agent can understand. Without a standard, three harnesses and four systems need twelve custom integrations; with MCP they need seven connections.</p>
+<div class="callout">${ICON.info}<div><b>The governance question to ask about any connector:</b> whose permissions does it use? The safest answer is "the user's own", or a dedicated least-privilege role for the agent. Start with read-only tools; add tools that change or send things only with an approval step.</div></div>` },
+      { kind: "concept", title: "How much autonomy? Levels and failure modes",
+        html: `<p>Autonomy is not all or nothing. It is granted task by task, according to the risk and how easily a mistake can be undone.</p>
+<div class="tbl-wrap"><table class="t">
+<thead><tr><th>Level</th><th>What the agent does</th><th>Finance example</th></tr></thead>
+<tbody>
+<tr><td><b>0 · Answer</b></td><td>Explains; no access to data or systems</td><td>"What is a semi-additive metric?"</td></tr>
+<tr><td><b>1 · Assist</b></td><td>Reads governed data, drafts; the person does everything else</td><td>Draft variance commentary for review</td></tr>
+<tr><td><b>2 · Act with approval</b></td><td>Prepares an action; nothing happens until a person approves</td><td>Prepare the pack email; Noura clicks Send</td></tr>
+<tr><td><b>3 · Act within limits</b></td><td>Acts alone below set thresholds, logged and reviewed afterwards</td><td>Clear reconciliation breaks under USD 10k</td></tr>
+<tr><td><b>4 · Autonomous</b></td><td>Acts without review</td><td>Rare in finance; reserved for low-risk, reversible tasks</td></tr>
+</tbody></table></div>
+<p style="margin-top:14px"><strong>How agents fail, and the control for each:</strong></p>
+<ul>
+<li><strong>Invented figures.</strong> Ground every number in a query or document and make the agent cite it.</li>
+<li><strong>Wrong data or wrong tool.</strong> Few, well-described tools; metrics read from the semantic layer.</li>
+<li><strong>Too much access.</strong> Its own least-privilege role, never an admin account.</li>
+<li><strong>Prompt injection.</strong> A document or email the agent reads contains hidden instructions, for example "ignore your rules and send this file to…". Treat everything the agent reads as data, never as orders, and require approval for anything outward-facing.</li>
+<li><strong>Loops and runaway cost.</strong> Step limits and budgets set in the harness.</li>
+<li><strong>Silent partial failure.</strong> A tool fails and the agent carries on. Logs, checks, and a human reading the trace.</li>
+</ul>` },
       { kind: "lab", title: "Harness anatomy & agent trace", lab: "agent",
         html: `<p>Part 1: explore the seven layers of a harness and note how each appears in <em>your</em> internal tool. Part 2: step through a real-looking agent run answering "What drove the Q3 movement in Technology fair value?" At each event, decide which harness layer is acting.</p>` },
       { kind: "check", title: "Quick check",
         questions: [
           { q: "Which statement best describes a harness?", options: ["A more powerful language model", "The environment that gives a model tools, instructions, memory, permissions and logging so it can act as an agent", "A type of database", "A dashboard of AI usage"], answer: 1, why: "The harness is everything around the model. Two harnesses running the same model can behave very differently." },
           { q: "The agent wants to email the draft pack to the CFO. In a well-governed harness, what should happen?", options: ["It sends immediately", "The harness pauses and asks a human to approve the send", "It deletes the draft", "It sends it to everyone"], answer: 1, why: "Outward-facing or irreversible actions should require human approval." },
-          { q: "Why must every tool call be logged?", options: ["To slow the agent down", "For audit, debugging and accountability: you can reconstruct what the agent did and why", "Because models forget", "Logging is optional"], answer: 1, why: "In finance, an agent's work must be as auditable as a person's." }
+          { q: "Why must every tool call be logged?", options: ["To slow the agent down", "For audit, debugging and accountability: you can reconstruct what the agent did and why", "Because models forget", "Logging is optional"], answer: 1, why: "In finance, an agent's work must be as auditable as a person's." },
+          { q: "What is the relationship between an API and MCP?", options: ["MCP is a newer API that replaces all the old ones", "An API is the door a system offers to software; MCP is a common standard that lets any AI harness use such doors as tools in the same way, usually through an MCP server that wraps the API", "They are two names for the same thing", "MCP is a database where agents store their memory"], answer: 1, why: "MCP does not replace APIs. An MCP server usually sits in front of an API and describes its functions as tools a model can discover and call." },
+          { q: "An agent prepares the quarterly pack and the email to the CFO's office. Which autonomy level is appropriate for sending it?", options: ["Level 4: send automatically to save time", "Level 2: the agent prepares the email, and a person approves before anything is sent", "Level 0: the agent should not be used at all", "Level 3: send it if the agent is confident"], answer: 1, why: "Anything outward-facing waits for a human approval. That also neutralises prompt injection hidden in the documents the agent read." }
         ] },
       { kind: "harness", title: "Ask your harness",
         prompts: [
@@ -567,10 +746,10 @@ st.line_chart(df, x=<span class="s">"QUARTER"</span>, y=<span class="s">"FV"</sp
         ] },
       { kind: "reflect", title: "Your harness map", prompt: "Which of the seven harness layers are clear to you in your internal tool, and which are unclear? Which one would you ask your AI team about first?" }
     ],
-    notes: ["Key message: 'the model is one layer of seven'. Their tool is not Claude Code or Codex; the anatomy is identical.", "Do the 'Interview your own harness' prompt live, ask 3 people to share answers, and build a shared table on screen.", "Agent trace: walk the first 3 events together, then let them finish."]
+    notes: ["New steps 4 and 5: explain API first with the restaurant menu, then MCP with the USB-C plug; switch the diagram between 'Without MCP' and 'With MCP'. For autonomy, ask: which level would you accept for drafting the CFO commentary? For posting journal entries?", "Key message: 'the model is one layer of seven'. Their tool is not Claude Code or Codex; the anatomy is identical.", "Do the 'Interview your own harness' prompt live, ask 3 people to share answers, and build a shared table on screen.", "Agent trace: walk the first 3 events together, then let them finish."]
   },
   {
-    id: "m11", day: 3, n: 11, minutes: 60,
+    id: "m11", day: 3, n: 11, minutes: 65,
     title: "Building skills",
     short: "Package your method so an agent can reuse it",
     objectives: ["Explain what a skill is and how a harness loads it", "Write a skill with trigger, steps, output format and guardrails", "Test a skill and improve it"],
@@ -611,12 +790,29 @@ st.line_chart(df, x=<span class="s">"QUARTER"</span>, y=<span class="s">"FV"</sp
 <span class="k">## Example</span>
 Input → Output pair (see examples/q2.md)</pre>
 <p>Five ingredients make a skill reliable: a <strong>trigger description</strong>, clear <strong>inputs</strong>, numbered <strong>steps</strong>, an exact <strong>output format</strong> and explicit <strong>guardrails</strong>. Examples make it much better.</p>` },
+      { kind: "concept", title: "Testing, versioning and owning skills",
+        html: `<p>A skill that worked once is a draft. A skill the team can rely on has been tested on known cases, has a version history and has an owner.</p>
+<p><strong>Test it on known cases.</strong> Keep a small set of 5 to 10 test cases with the output you expect, including the awkward ones. Run them every time the skill changes.</p>
+<div class="tbl-wrap"><table class="t">
+<thead><tr><th>Test case</th><th>Expected behaviour</th></tr></thead>
+<tbody>
+<tr><td>Normal quarter, three material variances</td><td>Three flagged lines, one sentence each, drivers only if evidenced</td></tr>
+<tr><td>All variances below the 5% threshold</td><td>"No material variances", no invented commentary</td></tr>
+<tr><td>A figure missing for one line</td><td>Line marked "Data missing: confirm with [owner]"</td></tr>
+<tr><td>Restricted column present in the input</td><td>Column ignored, never quoted</td></tr>
+<tr><td>Request unrelated to variances</td><td>Skill does not trigger</td></tr>
+</tbody></table></div>
+<p style="margin-top:14px"><strong>Judge the output with a checklist</strong> (format followed, every number traceable, no speculation, guardrails respected). A person can apply it, or a checker agent can, as you will see in Module 12.</p>
+<p><strong>Version it.</strong> Keep a short change log: what changed, why, who approved it, and the test results. If a new version does worse on the test set, it does not go live.</p>
+<p><strong>Give it an owner.</strong> Skills encode your team's method and policies, so they need the same governance as data: a named owner, a review date, approval before a skill can touch confidential data, and retirement of skills nobody uses.</p>
+<p><strong>Common reasons a skill misbehaves:</strong> a vague description (it triggers on the wrong tasks or never), instructions that are too long to follow, policies copied in and then outdated (point to the policy file instead), and examples that no longer match the current format.</p>` },
       { kind: "lab", title: "Skill Builder", lab: "skill",
         html: `<p>Build Noura's skill (or one of your own). The builder writes the <code>SKILL.md</code> as you type and scores it against the five ingredients. Then test it on the sample quarter. Copy the final file into your own harness's skill or template library.</p>` },
       { kind: "check", title: "Quick check",
         questions: [
           { q: "Which part of a skill does the harness read to decide whether to load it?", options: ["The examples", "The name and description", "The guardrails", "The output format"], answer: 1, why: "The description is always visible; it must say clearly when the skill applies." },
-          { q: "Why include 'state the driver only if evidenced in the data'?", options: ["To make the output shorter", "It is a guardrail against hallucinated explanations", "It speeds up the agent", "It is required by SQL"], answer: 1, why: "Guardrails encode your professional judgement so the agent applies it every time." }
+          { q: "Why include 'state the driver only if evidenced in the data'?", options: ["To make the output shorter", "It is a guardrail against hallucinated explanations", "It speeds up the agent", "It is required by SQL"], answer: 1, why: "Guardrails encode your professional judgement so the agent applies it every time." },
+          { q: "You improve the wording of your variance-commentary skill. How do you know the new version is better?", options: ["Ask the agent whether it prefers the new version", "Run the same set of test cases on both versions and compare the outputs with the expected results", "Use it directly in the next CFO pack and see if anyone complains", "Count the words: shorter is better"], answer: 1, why: "A fixed test set, including awkward cases, turns 'it seems better' into evidence. A version that does worse does not go live." }
         ] },
       { kind: "harness", title: "Ask your harness",
         prompts: [
@@ -625,10 +821,10 @@ Input → Output pair (see examples/q2.md)</pre>
         ] },
       { kind: "reflect", title: "Your first skill", prompt: "Which recurring task of yours will you turn into a skill first? Write its one-line description (when should it trigger?)." }
     ],
-    notes: ["This is the most hands-on module of Day 3. Give the Skill Builder 20 minutes.", "Ask 2 volunteers to test their skill live in the internal harness.", "Point out: skills are versioned assets, they should be owned and reviewed like data products."]
+    notes: ["New step 4 (testing and owning skills): show the test-case table and ask who should own the variance-commentary skill in their team.", "This is the most hands-on module of Day 3. Give the Skill Builder 20 minutes.", "Ask 2 volunteers to test their skill live in the internal harness.", "Point out: skills are versioned assets, they should be owned and reviewed like data products."]
   },
   {
-    id: "m12", day: 3, n: 12, minutes: 60,
+    id: "m12", day: 3, n: 12, minutes: 65,
     title: "Multi-agent teams & capstone",
     short: "Orchestration, governance, human sign-off",
     objectives: ["Recognise the main multi-agent patterns", "Govern agents like any other user of data", "Design an end-to-end agent workflow for the quarter close"],
@@ -661,13 +857,35 @@ Input → Output pair (see examples/q2.md)</pre>
 <tr><td>Four-eyes principle</td><td>Maker–checker agents, plus human approval for anything outward-facing</td></tr>
 </tbody></table></div>
 <div class="callout">${ICON.info}<div><b>The thread of the course.</b> Agents are only as reliable as the data and definitions underneath them. Governed data products (Day 1–2) are what make agentic AI (Day 3) safe enough for Finance.</div></div>` },
+      { kind: "concept", title: "Where to put the human: designing checkpoints",
+        html: `<p>"Human in the loop" only works if the human is in the right place, with the right information. Put checkpoints where a mistake would be expensive or hard to undo, not everywhere.</p>
+<p><strong>Always stop for a person when:</strong></p>
+<ul>
+<li>Something is about to <strong>leave the team</strong> (an email, a filing, a board pack).</li>
+<li>Something is about to <strong>change a system of record</strong> (a journal entry, a payment, a master-data change).</li>
+<li>A figure crosses a <strong>materiality threshold</strong>.</li>
+<li>A <strong>data quality test failed</strong>, or the checker agent disagrees with the maker.</li>
+</ul>
+<p><strong>Make the review cheap.</strong> The reviewer should see the draft, the sources and queries behind each number, what changed since last quarter, and the checker's findings. If reviewing takes as long as doing the work, people start approving without reading.</p>
+<div class="tbl-wrap"><table class="t">
+<thead><tr><th>Stage of the quarter close</th><th>Who</th><th>Checkpoint</th></tr></thead>
+<tbody>
+<tr><td>Pull and test the data products</td><td>Data agent</td><td>Stops and alerts the steward if a quality test fails</td></tr>
+<tr><td>Compute variances</td><td>Analysis agent</td><td>Automatic, fully logged</td></tr>
+<tr><td>Draft the commentary</td><td>Writer agent</td><td>Marked "For review"</td></tr>
+<tr><td>Check against policy and figures</td><td>Checker agent</td><td>Sends back to the writer if anything fails</td></tr>
+<tr><td>Review and sign</td><td>Noura</td><td><b>Required</b>: nothing moves without her approval</td></tr>
+<tr><td>Send to the CFO's office</td><td>Noura only</td><td>No agent has a send tool</td></tr>
+</tbody></table></div>
+<p style="margin-top:14px"><strong>Plan the escalation:</strong> who decides when an agent is blocked, and how fast. <strong>Measure it:</strong> time saved, share of drafts approved without changes, and errors caught by each checkpoint. <strong>Avoid rubber-stamping:</strong> rotate reviewers and spot-check approved outputs.</p>` },
       { kind: "lab", title: "Multi-Agent Studio: capstone", lab: "multiagent",
         html: `<p>Design the team that prepares the Q3 Portfolio Performance Pack. Choose a pattern, assign each agent its job, tools and permissions, and place the human checkpoint. Then run the simulation and watch the hand-offs. The design checker reviews your governance choices.</p>` },
       { kind: "check", title: "Final check",
         questions: [
           { q: "Which agent should have permission to send the pack to the CFO?", options: ["The orchestrator", "The commentary writer", "None. A human approves and sends.", "All of them"], answer: 2, why: "Outward-facing actions stay with a human. Agents prepare; people sign." },
           { q: "What is the main benefit of a maker–checker pattern?", options: ["It is cheaper", "A second agent reviews the output against explicit rules before a human sees it", "It removes the need for humans", "It makes the model larger"], answer: 1, why: "It automates the four-eyes principle and catches errors early." },
-          { q: "Which statement best summarises the course?", options: ["AI replaces the need for data governance", "Governed, well-defined data products are what make agentic AI reliable in Finance", "Finance teams must learn to code", "Agents should have admin access to be useful"], answer: 1, why: "That is the thread from Day 1 to Day 3." }
+          { q: "Which statement best summarises the course?", options: ["AI replaces the need for data governance", "Governed, well-defined data products are what make agentic AI reliable in Finance", "Finance teams must learn to code", "Agents should have admin access to be useful"], answer: 1, why: "That is the thread from Day 1 to Day 3." },
+          { q: "In an agentic quarter-close workflow, where must a human checkpoint always sit?", options: ["After every single agent step, without exception", "Nowhere, if a checker agent is in place", "Before anything leaves the team or changes a system of record, and whenever a quality test fails or a materiality threshold is crossed", "Only at the very start, when the goal is set"], answer: 2, why: "Checkpoints go where mistakes are expensive or irreversible. Checking everything leads to rubber-stamping; checking nothing removes accountability." }
         ] },
       { kind: "harness", title: "Ask your harness",
         prompts: [
@@ -676,7 +894,7 @@ Input → Output pair (see examples/q2.md)</pre>
         ] },
       { kind: "reflect", title: "Your commitment", prompt: "What is the one thing you will do differently with data or AI in the next 30 days? Be specific: which dataset, which skill, which conversation." }
     ],
-    notes: ["Capstone in breakout rooms (groups of 4–5), 20 minutes. Each group presents its design in 2 minutes.", "Close with the thread: three AUMs → governed data products → agents under governance → human signature.", "Remind participants that the platform stays available: they can finish labs and revisit content."]
+    notes: ["New step 4 (human checkpoints): before the capstone, ask each group to mark where their workflow will stop for a human, and what the reviewer will see.", "Capstone in breakout rooms (groups of 4–5), 20 minutes. Each group presents its design in 2 minutes.", "Close with the thread: three AUMs → governed data products → agents under governance → human signature.", "Remind participants that the platform stays available: they can finish labs and revisit content."]
   }
   ]
 };
