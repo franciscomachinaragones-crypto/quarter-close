@@ -11,6 +11,8 @@
   let P = blank();
   function blank() { return { v: 1, steps: {}, quiz: {}, labs: {}, reflect: {}, cur: null, last: 0, alias: "" }; }
   try { const raw = localStorage.getItem(LS); if (raw) P = Object.assign(blank(), JSON.parse(raw)); } catch (e) { }
+  const newId = () => crypto.randomUUID ? crypto.randomUUID() : "10000000-1000-4000-8000-100000000000".replace(/[018]/g, c => (c ^ crypto.getRandomValues(new Uint8Array(1))[0] & 15 >> c / 4).toString(16));
+  if (!P.pid) { P.pid = newId(); try { localStorage.setItem(LS, JSON.stringify(P)); } catch (e) { } }
   const env = { db: null, user: null, sample: null, me: null, uid: null, owner: false, cls: {}, saveMode: "local", roster: [], rosterUnsub: null, instructor: false };
 
   const key = (m, s) => `${m}:${s}`;
@@ -24,6 +26,7 @@
     P.last = Date.now();
     try { localStorage.setItem(LS, JSON.stringify(P)); } catch (e) { }
     clearTimeout(saveT); saveT = setTimeout(flush, 1200);
+    syncSoon();
     renderRail();
   }
   async function flush() {
@@ -37,34 +40,74 @@
     writing = false;
     if (pending) { pending = false; flush(); }
   }
-  function setSave(mode) { env.saveMode = mode; const el = $("#saveState"); if (!el) return; el.className = "save-state " + mode; el.innerHTML = `<i></i>${mode === "ok" ? "Progress saved to your course record" : "Progress saved automatically in this browser"}`; }
+  function setSave(mode) { env.saveMode = mode; const el = $("#saveState"); if (!el) return; el.className = "save-state " + mode; el.innerHTML = `<i></i>${mode === "ok" ? "Progress saved and shared with your instructor" : "Progress saved automatically in this browser"}`; }
+
+  /* ───── Progress sync: name and progress numbers only, never free text ───── */
+  const SYNC = { url: "https://vvrejvzxbmgmhvbnwuej.supabase.co", key: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InZ2cmVqdnp4Ym1nbWh2Ym53dWVqIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU4ODk5MzEsImV4cCI6MjExMTQ2NTkzMX0.7T1csgjRXOAZ9Oi7qz5Ss40IM9fZJg3mNmT0tt6rrUs" };
+  const syncOn = () => /^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(SYNC.url) && SYNC.key.length > 20;
+  const sHdr = () => Object.assign({ apikey: SYNC.key, "Content-Type": "application/json" }, SYNC.key.startsWith("eyJ") ? { Authorization: "Bearer " + SYNC.key } : {});
+  async function rpc(fn, body) {
+    const r = await fetch(`${SYNC.url}/rest/v1/rpc/${fn}`, { method: "POST", headers: sHdr(), body: JSON.stringify(body), keepalive: fn === "qc_save" });
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    const t = await r.text(); return t ? JSON.parse(t) : null;
+  }
+  let syncT = null;
+  function syncSoon(ms = 2500) { if (!syncOn()) return; clearTimeout(syncT); syncT = setTimeout(syncNow, ms); }
+  async function syncNow() {
+    if (!syncOn()) return; clearTimeout(syncT);
+    const f = progressFields();
+    try { await rpc("qc_save", { p_pid: P.pid, p_name: f.name, p_steps: f.bits, p_cur: f.cur, p_quiz: f.qa === "" ? null : f.qa, p_labs: f.labs, p_pct: totalPct() }); setSave("ok"); }
+    catch (e) { setSave("local"); }
+  }
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden" && syncT) syncNow(); });
 
   /* ───── Progress codes (participant → instructor, no server) ───── */
-  function progressCode(p = P) {
+  function progressFields(p = P) {
     const bits = MODS.map(m => m.steps.reduce((b, _, i) => b + (p.steps[key(m.id, i)] ? 2 ** i : 0), 0).toString(36)).join(".");
     const q = Object.values(p.quiz || {}).map(x => x.score).filter(x => x !== undefined);
     const qa = q.length ? Math.round(q.reduce((a, b) => a + b, 0) / q.length) : "";
     const labs = Object.values(p.labs || {}).filter(l => l.done).length;
     const cur = p.cur && MOD[p.cur.m] ? MOD[p.cur.m].n + "-" + (p.cur.s + 1) : "";
-    const name = (p.alias || "Participant").replace(/[|\r\n]/g, " ").trim().slice(0, 60);
-    return `QC1|${name}|${bits}|${cur}|${qa}|${labs}|${(p.last || Date.now()).toString(36)}`;
+    const name = (p.alias || "Participant").replace(/[|\r\n]/g, " ").trim().slice(0, 60) || "Participant";
+    return { name, bits, cur, qa, labs, last: p.last || Date.now() };
+  }
+  function progressCode(p = P) { const f = progressFields(p); return `QC1|${f.name}|${f.bits}|${f.cur}|${f.qa}|${f.labs}|${f.last.toString(36)}`; }
+  function decodeOne(name, bits, cur, qa, labs, last) {
+    const parts = String(bits).split("."); if (parts.length !== MODS.length) return null;
+    const d = { alias: String(name).trim(), steps: {}, quiz: {}, labs: {}, last };
+    MODS.forEach((m, mi) => { const b = parseInt(parts[mi], 36) || 0; m.steps.forEach((_, i) => { if (b & (1 << i)) d.steps[key(m.id, i)] = 1; }); });
+    if (qa !== "" && qa !== null && qa !== undefined) d.quiz.avg = { score: +qa };
+    for (let i = 0; i < Math.min(+labs || 0, 12); i++) d.labs["l" + i] = { done: true };
+    const c = String(cur || "").match(/^(\d+)-(\d+)$/); if (c && MODS[+c[1] - 1]) d.cur = { m: MODS[+c[1] - 1].id, s: +c[2] - 1 };
+    return d;
   }
   function decodeCodes(text) {
     const re = /QC1\|([^|\r\n]{1,60})\|([0-9a-z.]+)\|(\d*-?\d*)\|(\d*)\|(\d+)\|([0-9a-z]+)/gi, out = {}; let x;
     while ((x = re.exec(text))) {
-      const [, name, bits, cur, qa, labs, ts] = x; const parts = bits.split(".");
-      if (parts.length !== MODS.length) continue;
-      const d = { alias: name.trim(), steps: {}, quiz: {}, labs: {}, last: parseInt(ts, 36) };
-      MODS.forEach((m, mi) => { const b = parseInt(parts[mi], 36) || 0; m.steps.forEach((_, i) => { if (b & (1 << i)) d.steps[key(m.id, i)] = 1; }); });
-      if (qa !== "") d.quiz.avg = { score: +qa };
-      for (let i = 0; i < Math.min(+labs, 12); i++) d.labs["l" + i] = { done: true };
-      const c = cur.match(/^(\d+)-(\d+)$/); if (c && MODS[+c[1] - 1]) d.cur = { m: MODS[+c[1] - 1].id, s: +c[2] - 1 };
+      const [, name, bits, cur, qa, labs, ts] = x;
+      const d = decodeOne(name, bits, cur, qa, labs, parseInt(ts, 36)); if (!d) continue;
       const id = d.alias.toLowerCase();
       if (!out[id] || out[id].last < d.last) out[id] = d;
     }
     return out;
   }
-  const ROSTER = "qc-roster-v1";
+  const ROSTER = "qc-roster-v1", IKEY = "qc-ikey";
+  env.live = []; env.liveAt = 0; env.liveErr = "";
+  const ikey = () => { try { return localStorage.getItem(IKEY) || ""; } catch (e) { return ""; } };
+  async function loadLive() {
+    if (!syncOn() || !ikey()) return;
+    try {
+      const rows = await rpc("qc_roster", { p_key: ikey() }) || [];
+      env.live = rows.map(r => ({ id: r.pid, live: true, data: decodeOne(r.name, r.steps, r.cur, r.quiz_avg, r.labs, Date.parse(r.updated_at)) })).filter(r => r.data);
+      env.liveAt = Date.now(); env.liveErr = rows.length || env.live.length ? "" : "";
+    } catch (e) { env.liveErr = "Could not reach the class database (" + e.message + ")."; }
+  }
+  function mergedRoster() {
+    const byName = {}; const out = env.live.slice();
+    env.live.forEach(r => byName[r.data.alias.toLowerCase()] = r.data.last);
+    env.roster.forEach(r => { const n = (r.data.alias || "").toLowerCase(); if (!(n in byName) || byName[n] < (r.data.last || 0)) out.push(r); });
+    return out;
+  }
   function loadRoster() { let r = {}; try { r = JSON.parse(localStorage.getItem(ROSTER) || "{}"); } catch (e) { } env.roster = Object.entries(r).map(([id, data]) => ({ id, data })); return r; }
   function markDone(m, s, extra) { if (!P.steps[key(m, s)]) { P.steps[key(m, s)] = Date.now(); persist(); updateStepper(); toast("Step complete"); } else if (extra) persist(); }
 
@@ -152,6 +195,7 @@
         <div><b>You always resume</b><span>Your progress is saved. Come back any time and you continue exactly where you stopped.</span></div>
         <div><b>Real practice in the page</b><span>A live SQL engine and simulators run inside the course, with automatic feedback on every exercise.</span></div>
         <div><b>Use your own AI assistant</b><span>"Ask your harness" cards give you prompts to run in your organisation's internal AI tool.</span></div>
+        ${syncOn() ? `<div><b>What your instructor sees</b><span>Only your name and your progress (steps completed, quiz scores, labs done). Your answers, queries, prompts and reflections never leave this browser.</span></div>` : ""}
         <div><b>A guide at your side</b><span>Open the Course guide (bottom right) for hints on each exercise, a glossary and help writing questions for your AI assistant.</span></div>
       </div>
     </div>`;
@@ -284,7 +328,7 @@
   /* ───── Instructor dashboard ───── */
   let dashSel = "m1";
   async function renderInstructor(main) {
-    const ros = env.roster;
+    const ros = mergedRoster();
     const ids = ros.map(r => r.id); const prof = env.user && ids.length ? await env.user.profiles(ids) : {};
     const name = r => (prof[r.id] && prof[r.id].name) || r.data.alias || "Participant";
     const now = Date.now();
@@ -300,24 +344,37 @@
     const sorted = ros.map((r, i) => ({ r, p: pcts[i] })).sort((a, b) => b.p - a.p);
     main.innerHTML = `<div class="col-wide">
       <div class="crumbs">Instructor · visible only to you</div><h1 style="font-size:36px;font-weight:500;margin-top:6px">Class dashboard</h1>
-      ${!env.db ? `<div class="card" style="margin-top:16px"><label class="lbl" for="codes">Paste participants' progress codes. You can paste the whole Zoom chat: codes are detected automatically and the latest code per person is kept.</label><textarea class="in" id="codes" placeholder="QC1|First Last|…"></textarea><div class="step-nav"><button class="btn btn-ghost btn-sm" data-clear>Clear class list</button><span class="hint">Participants copy their code from Course guide › My progress.</span><button class="btn btn-primary btn-sm" data-load>Add to dashboard</button></div></div>` : `
+      ${syncOn() ? (ikey() ? `<div class="card" style="margin-top:16px;display:flex;gap:12px;align-items:center;flex-wrap:wrap"><span class="live-dot" aria-hidden="true"></span><div style="flex:1;min-width:220px"><b>Live progress</b><div style="font-size:13px;color:var(--ink-3)">${env.liveErr ? esc(env.liveErr) : `${env.live.length} participant${env.live.length === 1 ? "" : "s"} synced · updated ${env.liveAt ? new Date(env.liveAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" }) : "—"} · refreshes every 20 s`}</div></div><button class="btn btn-ghost btn-sm" data-refresh>Refresh now</button><button class="btn btn-ghost btn-sm" data-forget>Forget key</button></div>` : `<div class="card" style="margin-top:16px"><label class="lbl" for="ikey">Instructor key (only once on this computer)</label><div style="display:flex;gap:8px"><input class="in" id="ikey" type="password" autocomplete="off" placeholder="qc-…"><button class="btn btn-primary btn-sm" data-ikey>Connect</button></div></div>`) : ""}
+      ${!env.db ? `<details class="card" style="margin-top:12px" ${syncOn() ? "" : "open"}><summary style="cursor:pointer;font-weight:700">Add progress codes manually</summary><label class="lbl" for="codes" style="margin-top:10px">Paste participants' progress codes. You can paste the whole Zoom chat: codes are detected automatically and the latest code per person is kept.</label><textarea class="in" id="codes" placeholder="QC1|First Last|…"></textarea><div class="step-nav"><button class="btn btn-ghost btn-sm" data-clear>Clear class list</button><span class="hint">Participants copy their code from Course guide › My progress.</span><button class="btn btn-primary btn-sm" data-load>Add to dashboard</button></div></details>` : `
       <div class="card" style="margin-top:16px;display:flex;gap:12px;align-items:end;flex-wrap:wrap">
         <div style="flex:1;min-width:220px"><label class="lbl" for="liveSel">Live module (shown to every participant as a banner)</label><select class="in" id="liveSel"><option value="">No live session</option>${MODS.map(m => `<option value="${m.id}" ${env.cls.liveModule === m.id ? "selected" : ""}>Day ${m.day} · M${m.n} · ${esc(m.title)}</option>`).join("")}</select></div>
         <div style="flex:2;min-width:220px"><label class="lbl" for="liveMsg">Message to the class (optional)</label><input class="in" id="liveMsg" value="${esc(env.cls.message || "")}" placeholder="e.g. Back at 11:10 · breakout rooms for the SQL Lab"></div>
         <button class="btn btn-primary btn-sm" data-live>Publish to class</button></div>`}
       <div class="dash-top"><div class="stat"><b>${ros.length}</b><span>participants with progress</span></div><div class="stat"><b>${avg}%</b><span>average course progress</span></div><div class="stat"><b>${active}</b><span>active in the last 15 min</span></div><div class="stat"><b>${done}</b><span>completed the course</span></div></div>
-      ${!ros.length ? `<div class="empty" style="margin-top:18px">${env.db ? "No participant has started yet. As soon as someone completes a step, they appear here live." : "No codes yet. Ask participants to open Course guide › My progress › Copy my progress code and paste it in the Zoom chat, then paste the chat above."}</div>` : `
+      ${!ros.length ? `<div class="empty" style="margin-top:18px">${env.db ? "No participant has started yet. As soon as someone completes a step, they appear here live." : (syncOn() && ikey() ? "No participant has synced yet. They appear here as soon as they type their name or complete a step." : syncOn() ? "Enter your instructor key above to see live progress." : "No codes yet. Ask participants to open Course guide › My progress › Copy my progress code and paste it in the Zoom chat, then paste the chat above.")}</div>` : `
       <div class="section-h"><h2>Progress by module</h2><div class="legend"><span><i style="background:var(--surface-2);border:1px solid var(--line)"></i>not started</span><span><i style="background:color-mix(in srgb, var(--accent) 50%, var(--surface))"></i>in progress</span><span><i style="background:var(--accent)"></i>complete</span><span><i style="outline:2.5px solid var(--sea)"></i>where they are now</span></div></div>
       <div class="tbl-wrap" style="padding:8px"><table class="heat"><thead><tr><th class="n">Participant</th>${MODS.map(m => `<th title="${esc(m.title)}">M${m.n}</th>`).join("")}<th>Total</th></tr></thead><tbody>
       ${sorted.map(({ r, p }) => `<tr><td class="name">${esc(name(r))}</td>${MODS.map(m => { const v = mp(r.data, m.id); return `<td style="background:${heatBg(v)};color:${heatFg(v)}" class="${r.data.cur && r.data.cur.m === m.id ? "here" : ""}" title="${esc(name(r))} · M${m.n}: ${v}%">${v ? v : ""}</td>`; }).join("")}<td style="font-weight:800">${p}%</td></tr>`).join("")}
       </tbody></table></div>
       <div class="section-h"><h2>Participants</h2><button class="btn btn-ghost btn-sm" data-csv>${ICON.copy} Copy as CSV</button></div>
-      <div class="tbl-wrap"><table class="t"><thead><tr><th>Participant</th><th class="num">Progress</th><th>Where now</th><th class="num">Quiz avg</th><th class="num">Labs done</th><th>Last active</th></tr></thead><tbody>
-      ${sorted.map(({ r, p }) => { const d = r.data; const q = quizAvg(d); const lab = Object.values(d.labs || {}).filter(l => l.done).length; return `<tr><td>${esc(name(r))}</td><td class="num">${p}%</td><td>${d.cur && MOD[d.cur.m] ? `M${MOD[d.cur.m].n} · step ${d.cur.s + 1} <span style="color:var(--ink-3)">(${KIND[MOD[d.cur.m].steps[d.cur.s]?.kind] || ""})</span>` : "—"}</td><td class="num">${q === null ? "—" : q + "%"}</td><td class="num">${lab}/12</td><td>${ago(d.updatedAt || d.last)}</td></tr>`; }).join("")}
+      <div class="tbl-wrap"><table class="t"><thead><tr><th>Participant</th><th class="num">Progress</th><th>Where now</th><th class="num">Quiz avg</th><th class="num">Labs done</th><th>Last active</th><th></th></tr></thead><tbody>
+      ${sorted.map(({ r, p }) => { const d = r.data; const q = quizAvg(d); const lab = Object.values(d.labs || {}).filter(l => l.done).length; return `<tr><td>${esc(name(r))}</td><td class="num">${p}%</td><td>${d.cur && MOD[d.cur.m] ? `M${MOD[d.cur.m].n} · step ${d.cur.s + 1} <span style="color:var(--ink-3)">(${KIND[MOD[d.cur.m].steps[d.cur.s]?.kind] || ""})</span>` : "—"}</td><td class="num">${q === null ? "—" : q + "%"}</td><td class="num">${lab}/12</td><td>${ago(d.updatedAt || d.last)}</td><td>${r.live ? `<button class="btn btn-ghost btn-sm" data-rm="${esc(r.id)}" title="Remove from the class database">Remove</button>` : ""}</td></tr>`; }).join("")}
       </tbody></table></div>
       ${env.db ? `<div class="section-h"><h2>Reflections</h2><label class="sr" for="refSel">Module</label><select class="in" id="refSel" style="width:auto">${MODS.map(m => `<option value="${m.id}" ${dashSel === m.id ? "selected" : ""}>M${m.n} · ${esc(m.title)}</option>`).join("")}</select></div>
       <div data-refl style="display:grid;gap:8px"></div>` : ""}`}
     </div>`;
+    $("[data-ikey]", main)?.addEventListener("click", async () => {
+      const v = $("#ikey").value.trim(); if (!v) return;
+      try { localStorage.setItem(IKEY, v); } catch (e) { }
+      await loadLive(); if (env.liveErr) { toast("That key did not work"); }
+      renderInstructor(main);
+    });
+    $("[data-refresh]", main)?.addEventListener("click", async () => { await loadLive(); renderInstructor(main); toast("Updated"); });
+    $("[data-forget]", main)?.addEventListener("click", () => { try { localStorage.removeItem(IKEY); } catch (e) { } env.live = []; renderInstructor(main); });
+    main.querySelectorAll("[data-rm]").forEach(b => b.addEventListener("click", async () => {
+      if (!confirm("Remove this participant from the class database? Their own browser keeps their progress and will sync again if they continue.")) return;
+      try { await rpc("qc_remove", { p_key: ikey(), p_pid: b.dataset.rm }); await loadLive(); renderInstructor(main); toast("Removed"); } catch (e) { toast("Could not remove (" + e.message + ")"); }
+    }));
     $("[data-load]", main)?.addEventListener("click", () => {
       const found = decodeCodes($("#codes").value); const n = Object.keys(found).length;
       if (!n) { toast("No progress codes found in the pasted text"); return; }
@@ -358,9 +415,13 @@
     MOD, MODS, go, toast, copy, route: parseHash, state: () => P, pct: () => totalPct(), nextStep: () => P.cur && MOD[P.cur.m] ? [P.cur.m, P.cur.s] : firstOpen(),
     labDone: (m, s) => !!(P.labs[key(m, s)] && P.labs[key(m, s)].done), code: () => progressCode(),
     setAlias: v => { P.alias = v; persist(); if (parseHash().view === "home") render(); },
-    replaceState: np => { P = Object.assign(blank(), np); persist(); render(); }
+    replaceState: np => { P = Object.assign(blank(), np); if (!P.pid) P.pid = newId(); persist(); render(); }
   };
   render(); setSave("local");
+  if (syncOn()) {
+    if (Object.keys(P.steps).length || P.alias) syncSoon(800);
+    if (env.instructor) { const tick = async () => { if (parseHash().view === "instructor" && ikey()) { await loadLive(); if (parseHash().view === "instructor" && !document.activeElement?.matches("textarea,input")) renderInstructor($("#main")); } }; tick(); setInterval(tick, 20000); }
+  }
   (async () => {
     if (!window.claude || !window.claude.use) return;
     const [user, db, sample] = await Promise.all([claude.use("user").catch(() => null), claude.use("db").catch(() => null), claude.use("sample").catch(() => null)]);
