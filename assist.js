@@ -7,6 +7,7 @@
   const KIND_HELP = {
     story: ["Read the situation", "Read what happens to Noura in this module. Ask yourself whether the same thing happens in your team, then press Continue."],
     concept: ["Understand the idea", "Read the explanation and watch the animated diagram. Where a diagram has buttons underneath, try each view. If a word is new, look it up in the Glossary tab."],
+    group: ["Work as a team", "Do this together in your breakout group. Fill in the card, then one person presents the result to the class. Nothing you type is saved, so copy what you want to keep."],
     demo: ["Watch how it is done", "Run the cells one at a time and read the explanation that comes with each one. You do not need to write any code. Where a decision is asked of you, choose and read the feedback before continuing."],
     check: ["Check your understanding", "Answer every question, then press Check answers. Each answer comes with an explanation: read it, change your answer and check again. Your best score counts."],
     lab: ["Practise", "This is a hands-on exercise. Work through it at your pace; feedback is automatic. You can leave and come back: your work is kept."],
@@ -100,6 +101,9 @@
     ["Autonomy level", 10, "How much an agent may do on its own, from answering only to acting without review. Set per task, by risk and reversibility."],
     ["Skill", 11, "A reusable, written method that an agent loads when relevant: when to use it, inputs, steps, output format and guardrails."],
     ["Progressive disclosure", 11, "The agent first reads only a skill's short description, and loads the full instructions only when the task needs them."],
+    ["Agent skill (Snowflake)", 11, "A skill folder with a SKILL.md, kept in a stage or Git repository and added to a Cortex Agent. The agent loads it when a question matches its description."],
+    ["User skill (Snowflake Intelligence)", 11, "A personal skill a business user creates from the chat without code. It runs with the user's own role and only its creator sees it. In public preview since August 2026."],
+    ["Stage", 11, "A Snowflake storage location for files, such as data files or skill folders."],
     ["Test set (for a skill)", 11, "A small collection of cases with expected outputs, run every time a skill changes to prove the new version is not worse."],
     ["Multi-agent system", 12, "Several specialised agents working together, each with its own role and access."],
     ["Orchestrator", 12, "The agent that splits a task, assigns parts to other agents and assembles the result."],

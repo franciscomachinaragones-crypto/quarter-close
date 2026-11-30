@@ -619,6 +619,76 @@
     upd();
   };
 
+  /* ───── Group exercise: take a skill to Snowflake ───── */
+  LABS.skillsf = (el, ctx) => {
+    const TOOLS = [["analyst", "Cortex Analyst", "figures from a semantic view"], ["search", "Cortex Search", "passages from documents"], ["sql", "SQL", "a specific query or procedure"], ["code", "Code execution", "only if the skill has a script"]];
+    const IDEAS = [
+      { t: "Noura's variance commentary", v: { name: "variance-commentary", desc: "Use when asked to explain quarter-on-quarter movements in portfolio fair value by sector and draft CFO-ready commentary.", steps: "1. Get Q2 and Q3 fair value by sector from the analyst tool (official metric).\n2. Flag sectors above the threshold in materiality_policy.md.\n3. For each flagged sector, find the driver in the IC memos; if none, write 'driver not evidenced'.\n4. Return a DRAFT of at most 80 words and a table.", tools: ["analyst", "search"], res: "materiality_policy.md", owner: "Head of Portfolio Reporting", t1: "Why did Technology fair value move in Q3?", t2: "Draft the CFO commentary on the Q3 valuations", t3: "What is our FX policy for SAR payments?" } },
+      { t: "Monthly opex review", v: { name: "opex-variance-review", desc: "Use when asked to review monthly operating expenses against budget by cost centre and explain the largest variances.", steps: "1. Get actual and budget opex by cost centre for the month from the analyst tool.\n2. List cost centres more than 10% or USD 0.5 m over budget.\n3. For each one, state the vendor or category that explains most of the gap.\n4. Return a table and three bullet points, marked DRAFT.", tools: ["analyst"], res: "budget_rules.md", owner: "Financial Planning & Analysis lead", t1: "Which cost centres overspent in October?", t2: "Review November opex against budget", t3: "Forecast opex for next year" } },
+      { t: "IC memo brief", v: { name: "ic-memo-brief", desc: "Use when asked to summarise the Investment Committee memos about one holding or one quarter into a one-page brief.", steps: "1. Search the IC memos for the holding or quarter requested.\n2. Extract decisions, amounts and dates, citing the memo for each.\n3. Fill brief_template.md with at most one page.\n4. List any memo that could not be read.", tools: ["search"], res: "brief_template.md", owner: "Investment Committee secretariat", t1: "Summarise the IC memos on Falcon Games", t2: "Give me a brief of the Q3 Investment Committee decisions", t3: "What was the Q3 fair value of the Technology sector?" } }
+    ];
+    const v = { name: "", desc: "", steps: "", tools: [], res: "", store: "git", owner: "", t1: "", t2: "", t3: "" };
+    el.innerHTML = `<div class="lab"><div class="lab-h"><b>Deployment card</b><span class="score" data-score></span></div>
+      <p style="font-size:14px;color:var(--ink-2)">Start from an idea or from your own skill. Nothing here is saved: copy what you want to keep.</p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 12px">${IDEAS.map((x, i) => `<button class="btn btn-ghost btn-sm" data-idea="${i}">Idea: ${x.t}</button>`).join("")}</div>
+      <div class="grid2"><div>
+        <div class="field"><label class="lbl" for="sf-name">1 · Skill name (lowercase-with-hyphens)</label><input class="in" id="sf-name" data-f="name" placeholder="e.g. variance-commentary"></div>
+        <div class="field"><label class="lbl" for="sf-desc">2 · Description: when should the agent use it?</label><textarea class="in" id="sf-desc" data-f="desc" style="min-height:64px" placeholder="Use when asked to…"></textarea></div>
+        <div class="field"><label class="lbl" for="sf-steps">3 · Steps (numbered)</label><textarea class="in" id="sf-steps" data-f="steps" style="min-height:96px" placeholder="1. …&#10;2. …&#10;3. …"></textarea></div>
+        <div class="field"><span class="lbl">4 · Tools the agent needs (the skill cannot add new ones)</span>${TOOLS.map(t => `<label class="opt"><input type="checkbox" data-tool="${t[0]}"><span><b>${t[1]}</b>: ${t[2]}</span></label>`).join("")}</div>
+        <div class="field"><label class="lbl" for="sf-res">5 · Resource files in the folder (optional)</label><input class="in" id="sf-res" data-f="res" placeholder="e.g. materiality_policy.md, template.docx"></div>
+        <div class="field"><span class="lbl">6 · Where it lives</span><label class="opt"><input type="radio" name="sf-store" data-store="stage"><span><b>Stage</b>: quickest, good for a first test</span></label><label class="opt"><input type="radio" name="sf-store" data-store="git" checked><span><b>Git repository</b>: versions and review, best for shared skills</span></label></div>
+        <div class="field"><label class="lbl" for="sf-owner">7 · Owner (a role, not just a name)</label><input class="in" id="sf-owner" data-f="owner" placeholder="e.g. Head of Portfolio Reporting"></div>
+        <div class="field"><span class="lbl">8 · Test questions</span><input class="in" data-f="t1" aria-label="First question that must trigger the skill" placeholder="Must trigger the skill: …"><input class="in" data-f="t2" style="margin-top:6px" aria-label="Second question that must trigger the skill" placeholder="Must trigger the skill: …"><input class="in" data-f="t3" style="margin-top:6px" aria-label="Question that must not trigger the skill" placeholder="Must NOT trigger it: …"></div>
+      </div><div>
+        <div class="card"><b style="font-size:13px">Ready for the platform team?</b><ul class="check-list" data-cl></ul></div>
+        <div class="lbl" style="margin-top:12px">SKILL.md</div><div class="skill-md" data-md></div>
+        <div class="lbl" style="margin-top:12px">Store it and attach it to the agent</div><div class="skill-md" data-sql style="min-height:0"></div>
+        <div class="lbl" style="margin-top:12px">Test plan</div><div class="skill-md" data-test style="min-height:0"></div>
+        <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap"><button class="btn btn-primary btn-sm" data-copy>${ICON.copy} Copy the whole card</button></div>
+      </div></div><div data-fb></div></div>`;
+    const name = () => v.name.trim() || "my-skill";
+    const md = () => `---\nname: ${name()}\ndescription: ${v.desc.trim() || "Use when…"}\n---\n\n## Steps\n${v.steps.trim() || "1."}\n\n## Tools used\n${v.tools.length ? v.tools.map(k => "- " + TOOLS.find(t => t[0] === k)[1]).join("\n") : "-"}\n${v.res.trim() ? `\n## Resources in this folder\n${v.res.split(",").map(s => "- " + s.trim()).filter(s => s.length > 2).join("\n")}\n` : ""}\n## Owner\n${v.owner.trim() || "-"}`;
+    const path = () => v.store === "stage" ? `@finance.agents.skill_stage/skills/${name()}` : `@finance.agents.skills_repo/tags/v1/skills/${name()}`;
+    const sql = () => (v.store === "stage"
+      ? `CREATE STAGE IF NOT EXISTS finance.agents.skill_stage;\nPUT file:///skills/${name()}/SKILL.md\n    @finance.agents.skill_stage/skills/${name()}/;`
+      : `-- Commit the folder skills/${name()}/ to the team's Git\n-- repository (connected to Snowflake by the platform team)\n-- and tag the tested version v1.`) +
+      `\n\n-- Snowsight: agent › Skills › Add skill. The specification shows:\n"skills": [\n  { "name": "${name()}",\n    "source": { "type": "${v.store === "stage" ? "STAGE" : "GIT"}",\n      "path": "${path()}" } }\n]` +
+      (v.tools.includes("code") ? `\n\n-- The skill runs a script: the agent also needs the\n-- code execution tool.` : "");
+    const test = () => `Must trigger ${name()}:\n  1. ${v.t1.trim() || "…"}\n  2. ${v.t2.trim() || "…"}\nMust NOT trigger it:\n  3. ${v.t3.trim() || "…"}\n\nPass when 1 and 2 load the skill and follow its steps,\nand 3 is answered without it.`;
+    const checks = [
+      ["Name in lowercase-with-hyphens", () => /^[a-z0-9]+(-[a-z0-9]+)+$/.test(v.name.trim())],
+      ["Description says when to use it", () => /\bwhen\b/i.test(v.desc) && v.desc.trim().length > 40],
+      ["At least 3 numbered steps", () => (v.steps.match(/^\s*\d+[.)]/gm) || []).length >= 3],
+      ["At least one tool, and only what it needs", () => v.tools.length > 0 && v.tools.length < 4],
+      ["An owner", () => v.owner.trim().length > 3],
+      ["Two trigger tests and one that must not trigger", () => [v.t1, v.t2, v.t3].every(x => x.trim().length > 8)]
+    ];
+    function upd() {
+      $("[data-md]", el).textContent = md(); $("[data-sql]", el).textContent = sql(); $("[data-test]", el).textContent = test();
+      const r = checks.map(c => [c[0], c[1]()]); const n = r.filter(x => x[1]).length;
+      $("[data-cl]", el).innerHTML = r.map(x => `<li class="${x[1] ? "on" : ""}"><span class="m">${x[1] ? "✓" : ""}</span>${x[0]}</li>`).join("");
+      $("[data-score]", el).textContent = `${n}/6 ready`; $("[data-score]", el).classList.toggle("ok", n === 6);
+      if (n === 6) { $("[data-fb]", el).innerHTML = fbHTML(true, "Your card is ready for the platform team. Present it in one minute: what the skill does, its tools, where it lives, its owner and its tests."); if (!ctx.isDone()) ctx.done(100); }
+      else $("[data-fb]", el).innerHTML = "";
+    }
+    function fill() {
+      $$("[data-f]", el).forEach(i => i.value = v[i.dataset.f]);
+      $$("[data-tool]", el).forEach(c => c.checked = v.tools.includes(c.dataset.tool));
+      $$("[data-store]", el).forEach(r => r.checked = r.dataset.store === v.store);
+    }
+    el.addEventListener("input", e => { const f = e.target.closest("[data-f]"); if (f) { v[f.dataset.f] = f.value; upd(); } });
+    el.addEventListener("change", e => {
+      const t = e.target.closest("[data-tool]"); if (t) { v.tools = $$("[data-tool]", el).filter(c => c.checked).map(c => c.dataset.tool); upd(); }
+      const s = e.target.closest("[data-store]"); if (s) { v.store = s.dataset.store; upd(); }
+    });
+    el.addEventListener("click", e => {
+      const i = e.target.closest("[data-idea]"); if (i) { Object.assign(v, JSON.parse(JSON.stringify(IDEAS[+i.dataset.idea].v)), { store: v.store }); fill(); upd(); return; }
+      if (e.target.closest("[data-copy]")) ctx.copy(`SKILL.md\n========\n${md()}\n\nSnowflake\n=========\n${sql()}\n\nTests\n=====\n${test()}`);
+    });
+    upd();
+  };
+
   /* ───── Multi-Agent Studio ───── */
   LABS.multiagent = (el, ctx) => {
     const st = ctx.state || {};

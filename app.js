@@ -3,16 +3,16 @@
   const C = window.COURSE, $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
   const esc = s => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
   const MODS = C.modules, MOD = Object.fromEntries(MODS.map(m => [m.id, m]));
-  const KIND = { story: "Story", concept: "Concept", demo: "Demo", check: "Check", lab: "Hands-on", harness: "Ask your harness", reflect: "Reflect" };
+  const KIND = { story: "Story", concept: "Concept", demo: "Demo", group: "Group exercise", check: "Check", lab: "Hands-on", harness: "Ask your harness", reflect: "Reflect" };
   const TOTAL = MODS.reduce((s, m) => s + m.steps.length, 0);
   const LS = "qc-progress-v1";
 
   /* ───── State ───── */
   let P = blank();
-  function blank() { return { v: 3, steps: {}, quiz: {}, labs: {}, reflect: {}, cur: null, last: 0, alias: "" }; }
+  function blank() { return { v: 4, steps: {}, quiz: {}, labs: {}, reflect: {}, cur: null, last: 0, alias: "" }; }
   /* Steps inserted per course version. Saved progress is keyed by step position, so older saves are shifted on load. */
-  const INSERTS = { 2: { m2: [3], m3: [5], m4: [2] }, 3: { m1: [2], m5: [3], m6: [2], m7: [2], m8: [3], m9: [3], m10: [3, 4], m11: [3], m12: [3] } };
-  const COURSE_V = 3;
+  const INSERTS = { 2: { m2: [3], m3: [5], m4: [2] }, 3: { m1: [2], m5: [3], m6: [2], m7: [2], m8: [3], m9: [3], m10: [3, 4], m11: [3], m12: [3] }, 4: { m11: [5, 6, 7] } };
+  const COURSE_V = 4;
   function migrateV2(p) {
     if (!p) return p;
     for (let v = (p.v || 1) + 1; v <= COURSE_V; v++) {
@@ -267,7 +267,7 @@
     const auto = ["story", "concept", "demo"].includes(s.kind);
     if (s.kind === "check") renderQuiz(extra, mid, si, s);
     if (s.kind === "lab") renderLab(extra, mid, si, s, hint);
-    if (s.kind === "demo") renderDemo(extra, mid, si, s);
+    if (s.kind === "demo" || s.kind === "group") renderDemo(extra, mid, si, s);
     if (s.kind === "harness") renderHarness(extra, mid, si, s);
     if (s.kind === "reflect") renderReflect(extra, mid, si, s);
     pauseSmil(main);

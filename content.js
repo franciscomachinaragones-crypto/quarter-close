@@ -829,6 +829,70 @@ Input → Output pair (see examples/q2.md)</pre>
 <p><strong>Common reasons a skill misbehaves:</strong> a vague description (it triggers on the wrong tasks or never), instructions that are too long to follow, policies copied in and then outdated (point to the policy file instead), and examples that no longer match the current format.</p>` },
       { kind: "lab", title: "Skill Builder", lab: "skill",
         html: `<p>Build Noura's skill (or one of your own). The builder writes the <code>SKILL.md</code> as you type and scores it against the five ingredients. Then test it on the sample quarter. Copy the final file into your own harness's skill or template library.</p>` },
+      { kind: "concept", title: "Skills in Snowflake: where they live and how an agent uses them", diagram: "sfskills",
+        html: `<p>Everything you built in the Skill Builder works the same way in Snowflake. A skill is still a folder with a <code>SKILL.md</code> file. Snowflake adds two things: a governed place to keep it, and an agent that uses it on your data products.</p>
+<div class="tbl-wrap"><table class="t">
+<thead><tr><th>What you learnt</th><th>In Snowflake</th></tr></thead>
+<tbody>
+<tr><td>The harness</td><td>A <b>Cortex Agent</b>: model, instructions, tools, skills and permissions in one object</td></tr>
+<tr><td>Tools: what the agent <em>can do</em></td><td><b>Cortex Analyst</b> (figures from a semantic view), <b>Cortex Search</b> (documents), SQL, procedures</td></tr>
+<tr><td>Skill: <em>how</em> to do a task</td><td>A folder with <code>SKILL.md</code>, kept in a <b>stage</b> or a <b>Git repository</b> and added to the agent</td></tr>
+<tr><td>Resources of the skill</td><td>Files in the same folder, such as <code>materiality_policy.md</code> or a template</td></tr>
+<tr><td>Official definitions (Day 2)</td><td>The <b>semantic view</b>: the skill says "use the official metric"; it never recalculates it</td></tr>
+<tr><td>Versions and owner (step 4)</td><td>A skill kept in Git can be pinned to a tested version (a tag); the owner approves changes</td></tr>
+</tbody></table></div>
+<p style="margin-top:14px"><strong>What happens when Noura asks a question</strong> (switch the diagram to <em>Using it</em>):</p>
+<ol>
+<li>The agent reads the <b>name and description</b> of every skill it has: the progressive disclosure of step 2.</li>
+<li>"Explain the Q3 movements" matches <code>variance-commentary</code>, so the agent loads its full <code>SKILL.md</code> from the stage or Git repository.</li>
+<li>It follows the steps: figures from <b>Cortex Analyst</b>, drivers from the IC memos through <b>Cortex Search</b>, the threshold from <code>materiality_policy.md</code>.</li>
+<li>It returns a draft. Sending it is still Noura's decision.</li>
+</ol>
+<div class="callout">${ICON.info}<div><b>A skill adds know-how, not access.</b> It can only use the tools the agent already has, with the permissions of the person asking. A skill cannot open data that the user's role cannot see.</div></div>
+<p style="margin-top:14px"><strong>Two ways skills reach people</strong></p>
+<div class="kv">
+<div><b>Agent skills</b><span>The data and AI team adds tested skills to a shared Cortex Agent, for example the Finance assistant. Everyone who uses that agent benefits from them.</span></div>
+<div><b>User skills</b><span>In Snowflake Intelligence (the business chat), a user can create a personal skill without code: describe the workflow in the chat, or use <strong>+ › Skills › Create new</strong> for a guided interview. Run it by typing <code>/skill-name</code>. Only its creator sees it, and it runs with the creator's own role. In public preview since August 2026.</span></div>
+</div>` },
+      { kind: "concept", title: "Adding a skill to Snowflake, step by step",
+        html: `<p>This is what the data and AI team does to take a skill like Noura's from a file to a working agent. You do not need to run it yourself, but knowing the steps lets you ask for it precisely.</p>
+<p style="margin-top:12px"><strong>1 · Write the SKILL.md</strong>: the five ingredients of step 3, in one file.</p>
+<pre class="code"><span class="c">---</span>
+name: variance-commentary
+description: Use when asked to explain quarter-on-quarter movements in
+  portfolio fair value by sector and draft CFO-ready commentary.
+<span class="c">---</span>
+<span class="k">## Steps</span>
+1. Get Q2 and Q3 fair value by sector from the analyst tool (official metric).
+2. Flag sectors above the threshold in materiality_policy.md.
+3. For each flagged sector, find the driver in the IC memos.
+   If there is none, write "driver not evidenced".
+<span class="k">## Output format</span>
+Heading "DRAFT", at most 80 words, then a table:
+sector | Q2 | Q3 | change | driver
+<span class="k">## Guardrails</span>
+- Never estimate a figure. Never send anything: return the draft.</pre>
+<p style="margin-top:12px"><strong>2 · Store it</strong> in a stage (quick start) or a Git repository (versions and review, best for shared skills). One folder per skill, with <code>SKILL.md</code> at its root.</p>
+<pre class="code"><span class="k">CREATE STAGE IF NOT EXISTS</span> finance.agents.skill_stage;
+<span class="c">-- from the Snowflake command line (or upload the file in Snowsight)</span>
+<span class="k">PUT</span> file:///skills/variance-commentary/SKILL.md
+    @finance.agents.skill_stage/skills/variance-commentary/;</pre>
+<p style="margin-top:12px"><strong>3 · Attach it to the agent.</strong> In Snowsight, open the agent, go to the <b>Skills</b> tab, choose <b>Add skill</b>, then <b>Stage</b> or <b>Git</b>. The agent's specification then lists it:</p>
+<pre class="code">"skills": [
+  { "name": "variance-commentary",
+    "source": { "type": "STAGE",
+      "path": "@finance.agents.skill_stage/skills/variance-commentary" } }
+]</pre>
+<p style="margin-top:12px"><strong>4 · Grant and test.</strong> People who may use the agent get access to it. Then run the test cases of step 4: two questions that must trigger the skill, one that must not.</p>
+<pre class="code"><span class="k">GRANT USAGE ON AGENT</span> finance.agents.quarter_close_analyst
+  <span class="k">TO ROLE</span> finance_analyst;</pre>
+<div class="kv" style="margin-top:12px">
+<div><b>Scripts in a skill</b><span>A skill can include a Python script in its folder. To run it, the agent needs the <em>code execution</em> tool. The script runs in a sandbox with no access to tables: data reaches it through Analyst or SQL.</span></div>
+<div><b>Changing a skill</b><span>Edit the file in Git, test it, and move the tested version to the agent. Keep the old version until the new one has passed its tests.</span></div>
+</div>
+<div class="stack-note"><b>In your stack · check first</b>Checked against the Snowflake documentation in November 2026. Which of these features your account has enabled is a question for your AI platform team.</div>` },
+      { kind: "group", title: "Group exercise: take a skill to Snowflake", demo: "skillsf",
+        html: `<p><strong>In groups of 4 or 5, 10 minutes.</strong> Choose one skill: one of yours from the Skill Builder, or one of the ideas below. Fill in the deployment card together and the platform writes the Snowflake pieces for you. Then present it in one minute: what the skill does, which tools it needs, where it lives, who owns it and how you will test it.</p>` },
       { kind: "check", title: "Quick check",
         questions: [
           { q: "Which part of a skill does the harness read to decide whether to load it?", options: ["The examples", "The name and description", "The guardrails", "The output format"], answer: 1, why: "The description is always visible; it must say clearly when the skill applies." },
@@ -842,7 +906,7 @@ Input → Output pair (see examples/q2.md)</pre>
         ] },
       { kind: "reflect", title: "Your first skill", prompt: "Which recurring task of yours will you turn into a skill first? Write its one-line description (when should it trigger?)." }
     ],
-    notes: ["New step 4 (testing and owning skills): show the test-case table and ask who should own the variance-commentary skill in their team.", "This is the most hands-on module of Day 3. Give the Skill Builder 20 minutes.", "Ask 2 volunteers to test their skill live in the internal harness.", "Point out: skills are versioned assets, they should be owned and reviewed like data products."]
+    notes: ["New step 4 (testing and owning skills): show the test-case table and ask who should own the variance-commentary skill in their team.", "This is the most hands-on module of Day 3. Give the Skill Builder 20 minutes.", "Ask 2 volunteers to test their skill live in the internal harness.", "Point out: skills are versioned assets, they should be owned and reviewed like data products.", "New steps 6–8 (skills in Snowflake): show the diagram in both modes, then the four steps. Stress: a skill adds know-how, not access. Group exercise: 10 minutes in breakout rooms, then 3 groups present their card in one minute each. To make room, keep the Skill Builder to 15 minutes."]
   },
   {
     id: "m12", day: 3, n: 12, minutes: 65,

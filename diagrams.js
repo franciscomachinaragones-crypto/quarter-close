@@ -321,6 +321,40 @@
     return svg(800, 280, b, "Progressive disclosure of skills: descriptions always loaded, instructions on trigger, resources only if needed");
   };
 
+  D.sfskills = (mode = "add") => {
+    let b = "";
+    if (mode === "add") {
+      const S = [["1 · Write", "SKILL.md", ["name + description", "steps, output, guardrails", "resource files"]],
+                 ["2 · Store", "stage or Git repo", ["one folder per skill", "Git keeps versions", "owner reviews changes"]],
+                 ["3 · Attach", "to a Cortex Agent", ["Snowsight › agent", "Skills tab › Add skill", "agent tools already set"]],
+                 ["4 · Grant & test", "who may use it", ["GRANT USAGE ON AGENT", "2 questions that trigger", "1 that must not"]]];
+      S.forEach((s, i) => {
+        const x = 14 + i * 196;
+        b += box(x, 40, 170, 62, s[0], s[1], i === 2 ? "bx-a" : "bx");
+        s[2].forEach((t, j) => b += `<text x="${x + 85}" y="${132 + j * 20}" text-anchor="middle" class="t-s">${t}</text>`);
+        if (i < 3) b += flow(`M ${x + 170} 71 L ${x + 196} 71`, 1.2, 1, "dot-a", 4);
+      });
+      b += `<text x="400" y="224" text-anchor="middle" class="t-s">Done once by the data/AI team (or by a business user as a personal skill in Snowflake Intelligence)</text>`;
+      return svg(800, 240, b, "Four steps to add a skill to Snowflake: write SKILL.md, store it in a stage or Git, attach it to a Cortex Agent, grant and test");
+    }
+    b += box(14, 24, 190, 58, "Noura asks", "“Explain the Q3 movements”", "bx-ok");
+    b += box(300, 18, 200, 70, "Cortex Agent", "reads every skill's description", "bx-a");
+    b += `<rect class="bx-soft" x="290" y="128" width="220" height="112" rx="12"/><text x="400" y="148" text-anchor="middle" class="t-s">stage or Git repository</text>`;
+    ["variance-commentary/", "  SKILL.md  ← loaded", "  materiality_policy.md"].forEach((t, i) => b += `<text x="306" y="${174 + i * 22}" class="t-mono">${t}</text>`);
+    b += box(596, 14, 190, 56, "Cortex Analyst", "figures · semantic view", "bx");
+    b += box(596, 92, 190, 56, "Cortex Search", "drivers · IC memos", "bx");
+    b += box(596, 178, 190, 56, "DRAFT commentary", "Noura approves", "bx-ok");
+    b += flow("M 204 53 L 300 53", 2, 2, "dot-a", 4);
+    b += flow("M 400 88 L 400 128", 1.6, 2, "dot-a", 4);
+    b += flow("M 500 42 L 596 42", 2, 2, "dot", 4);
+    b += flow("M 500 62 L 596 120", 2, 2, "dot", 4);
+    b += flow("M 510 200 L 596 206", 2, 2, "dot-a", 4);
+    b += `<text x="252" y="44" text-anchor="middle" class="t-s">1</text><text x="414" y="112" class="t-s">2 matches → load</text><text x="548" y="34" text-anchor="middle" class="t-s">3</text><text x="552" y="194" class="t-s">4</text>`;
+    return svg(800, 250, b, "Using a skill in Snowflake: the agent matches the question to a skill description, loads its SKILL.md from a stage or Git, calls Cortex Analyst and Cortex Search, and returns a draft for approval");
+  };
+  D.sfskills.modes = [["add", "Adding a skill"], ["run", "Using it"]];
+  D.sfskills.def = "add";
+
   D.multiagent = (mode = "orchestrator") => {
     let b = "";
     const human = (x, y) => box(x, y, 130, 50, "Noura (human)", "approves & sends", "bx-ok");
