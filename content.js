@@ -610,10 +610,15 @@ st.line_chart(df, x=<span class="s">"QUARTER"</span>, y=<span class="s">"FV"</sp
 <div><b>Text-to-SQL</b><span>For tables. The model reads the semantic model (Day 2), writes a SQL query, the platform runs it <em>with the user's permissions</em>, and the model explains the result.</span></div>
 </div>
 <div class="stack-note"><b>In your stack · Cortex AI</b>
-<code>AI_COMPLETE</code> / <code>COMPLETE</code>: call an LLM from SQL · <code>SUMMARIZE</code>, <code>SENTIMENT</code>, <code>TRANSLATE</code>, <code>EXTRACT_ANSWER</code>: task functions · <b>Cortex Search</b>: RAG over documents · <b>Cortex Analyst</b>: text-to-SQL grounded on semantic models · <b>Cortex Agents</b>: orchestrate Search and Analyst as tools. All run inside the governance perimeter.</div>
-<pre class="code"><span class="k">SELECT</span> memo_id,
-  SNOWFLAKE.CORTEX.SUMMARIZE(memo_text)                         <span class="k">AS</span> summary,
-  SNOWFLAKE.CORTEX.SENTIMENT(memo_text)                         <span class="k">AS</span> tone
+<code>AI_COMPLETE</code>: call an LLM from SQL · <code>AI_CLASSIFY</code>, <code>AI_SENTIMENT</code>, <code>AI_EXTRACT</code>, <code>AI_TRANSLATE</code>, <code>AI_SUMMARIZE_AGG</code>: task functions · <b>Cortex Search</b>: RAG over documents · <b>Cortex Analyst</b>: text-to-SQL grounded on semantic models · <b>Cortex Agents</b>: orchestrate Search and Analyst as tools. All run inside the governance perimeter. (Older names such as <code>SNOWFLAKE.CORTEX.COMPLETE</code> or <code>SUMMARIZE</code> still work but are being retired: use the <code>AI_</code> names.)</div>
+<pre class="code"><span class="c">-- Topic and tone of each Q3 memo</span>
+<span class="k">SELECT</span> memo_id,
+  AI_CLASSIFY(memo_text, [<span class="s">'valuation change'</span>, <span class="s">'new investment'</span>, <span class="s">'exit'</span>]):labels <span class="k">AS</span> topic,
+  AI_SENTIMENT(memo_text) <span class="k">AS</span> tone   <span class="c">-- positive, negative, neutral or mixed</span>
+<span class="k">FROM</span> finance.docs.ic_memos <span class="k">WHERE</span> quarter = <span class="s">'2026-Q3'</span>;
+
+<span class="c">-- One summary of all Q3 memos</span>
+<span class="k">SELECT</span> AI_SUMMARIZE_AGG(memo_text) <span class="k">AS</span> q3_summary
 <span class="k">FROM</span> finance.docs.ic_memos <span class="k">WHERE</span> quarter = <span class="s">'2026-Q3'</span>;</pre>` },
       { kind: "concept", title: "Writing prompts that hold up, and what never goes in one",
         html: `<p>A good prompt for finance work has the same parts every time. You will use these patterns in the lab that follows.</p>
