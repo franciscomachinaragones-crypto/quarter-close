@@ -619,7 +619,23 @@ st.line_chart(df, x=<span class="s">"QUARTER"</span>, y=<span class="s">"FV"</sp
 
 <span class="c">-- One summary of all Q3 memos</span>
 <span class="k">SELECT</span> AI_SUMMARIZE_AGG(memo_text) <span class="k">AS</span> q3_summary
-<span class="k">FROM</span> finance.docs.ic_memos <span class="k">WHERE</span> quarter = <span class="s">'2026-Q3'</span>;</pre>` },
+<span class="k">FROM</span> finance.docs.ic_memos <span class="k">WHERE</span> quarter = <span class="s">'2026-Q3'</span>;</pre>
+<p><strong>What grounding on a table looks like in SQL.</strong> The model never reads a table by itself: it only sees text. With <code>AI_COMPLETE</code> you do the grounding yourself. Step 1, a query turns the governed rows into one line of text. Step 2, that text goes into the prompt, with the instruction to answer only from it. You write this in a Snowsight worksheet or notebook, like any other SQL.</p>
+<pre class="code"><span class="c">-- Step 1: turn the official Q3 figures into one line of text</span>
+<span class="k">WITH</span> figures <span class="k">AS</span> (
+  <span class="k">SELECT</span> LISTAGG(sector || <span class="s">': USD '</span> || fair_value_musd || <span class="s">' m'</span>, <span class="s">'; '</span>) <span class="k">AS</span> q3_figures
+  <span class="k">FROM</span> finance.gold.fair_value_by_sector
+  <span class="k">WHERE</span> quarter = <span class="s">'2026-Q3'</span>
+)
+<span class="c">-- Step 2: put that text in the prompt, with the grounding instruction</span>
+<span class="k">SELECT</span> AI_COMPLETE(
+  <span class="s">'mistral-large2'</span>,   <span class="c">-- any model your account allows</span>
+  <span class="s">'Answer ONLY from these figures. If the answer is not there, say: Not in the data. '</span>
+  || <span class="s">'Figures: '</span> || q3_figures
+  || <span class="s">' Question: which sector has the highest fair value in Q3 2026?'</span>
+) <span class="k">AS</span> answer
+<span class="k">FROM</span> figures;</pre>
+<p>The <code>LISTAGG</code> and the <code>||</code> <em>are</em> the grounding: they put your rows into the model's context. <b>Cortex Analyst</b> automates exactly this: from a plain-English question it writes and runs the query itself, using the semantic model and the user's own permissions, so nobody has to write SQL. <b>Cortex Search</b> does the same for documents.</p>` },
       { kind: "concept", title: "Writing prompts that hold up, and what never goes in one",
         html: `<p>A good prompt for finance work has the same parts every time. You will use these patterns in the lab that follows.</p>
 <pre class="code"><span class="c"># ROLE</span>         You are a senior finance analyst preparing the Q3 pack.
