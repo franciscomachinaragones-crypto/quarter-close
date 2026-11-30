@@ -750,8 +750,8 @@ st.line_chart(df, x=<span class="s">"QUARTER"</span>, y=<span class="s">"FV"</sp
 <li><strong>Loops and runaway cost.</strong> Step limits and budgets set in the harness.</li>
 <li><strong>Silent partial failure.</strong> A tool fails and the agent carries on. Logs, checks, and a human reading the trace.</li>
 </ul>` },
-      { kind: "lab", title: "Harness anatomy & agent trace", lab: "agent",
-        html: `<p>Part 1: explore the seven layers of a harness and note how each appears in <em>your</em> internal tool. Part 2: step through a real-looking agent run answering "What drove the Q3 movement in Technology fair value?" At each event, decide which harness layer is acting.</p>` },
+      { kind: "lab", title: "Design a safe harness", lab: "agent",
+        html: `<p>A harness is easiest to understand as the onboarding of a new employee: a job description, system access, a procedures manual, a desk, an access badge, an audit trail and a manager's sign-off. In this exercise you set up Noura's agent layer by layer, then test it against seven incidents that happen in real organisations. Each incident is stopped by a different layer. Finally, you answer the same seven questions for a task of your own.</p>` },
       { kind: "check", title: "Quick check",
         questions: [
           { q: "Which statement best describes a harness?", options: ["A more powerful language model", "The environment that gives a model tools, instructions, memory, permissions and logging so it can act as an agent", "A type of database", "A dashboard of AI usage"], answer: 1, why: "The harness is everything around the model. Two harnesses running the same model can behave very differently." },
@@ -767,7 +767,7 @@ st.line_chart(df, x=<span class="s">"QUARTER"</span>, y=<span class="s">"FV"</sp
         ] },
       { kind: "reflect", title: "Your harness map", prompt: "Which of the seven harness layers are clear to you in your internal tool, and which are unclear? Which one would you ask your AI team about first?" }
     ],
-    notes: ["New steps 4 and 5: explain API first with the restaurant menu, then MCP with the USB-C plug; switch the diagram between 'Without MCP' and 'With MCP'. For autonomy, ask: which level would you accept for drafting the CFO commentary? For posting journal entries?", "Key message: 'the model is one layer of seven'. Their tool is not Claude Code or Codex; the anatomy is identical.", "Do the 'Interview your own harness' prompt live, ask 3 people to share answers, and build a shared table on screen.", "Agent trace: walk the first 3 events together, then let them finish."]
+    notes: ["New steps 4 and 5: explain API first with the restaurant menu, then MCP with the USB-C plug; switch the diagram between 'Without MCP' and 'With MCP'. For autonomy, ask: which level would you accept for drafting the CFO commentary? For posting journal entries?", "Key message: 'the model is one layer of seven'. Their tool is not Claude Code or Codex; the anatomy is identical.", "Do the 'Interview your own harness' prompt live, ask 3 people to share answers, and build a shared table on screen.", "Design a safe harness: do Part 1 together (the new-employee analogy), let them run the stress test with the default settings first so they see most incidents get through, then fix it. Ask: which incident surprised you? Part 3 bridges to their own tools."]
   },
   {
     id: "m11", day: 3, n: 11, minutes: 65,
