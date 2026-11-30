@@ -427,48 +427,82 @@
   /* ───── Prompt Lab ───── */
   LABS.prompt = (el, ctx) => {
     const tech = HOLDINGS.filter(h => h.sector === "Technology");
-    const csv = "holding_id,company,invested_musd,fair_value_musd_2026Q3\n" + tech.map(h => [h.holding_id, h.company, h.invested_musd, h.fair_value_musd].join(",")).join("\n");
-    const gain = tech.reduce((s, h) => s + h.fair_value_musd - h.invested_musd, 0);
-    const top = tech.slice().sort((a, b) => (b.fair_value_musd - b.invested_musd) - (a.fair_value_musd - a.invested_musd))[0];
-    const question = "What was the total unrealized gain of our Technology holdings at 2026-Q3, and which holding contributed most?";
-    const patterns = [["Role", "You are a finance analyst at an investment fund. "], ["Answer only from data", "Answer ONLY from the data below. If something is not in the data, say 'Not in the provided data'. "], ["Show the calculation", "Show each calculation step. "], ["Cite rows", "Cite the holding_id of every row you use. "], ["Format", "Reply in at most 4 lines: the total first, then the top contributor. "]];
+    const rows = tech.map(h => [h.holding_id, h.company, h.invested_musd, h.fair_value_musd]);
+    const csv = "holding_id,company,invested_musd,fair_value_musd\n" + rows.map(r => r.join(",")).join("\n");
+    const g = r => r[3] - r[2];
+    const gain = rows.reduce((s, r) => s + g(r), 0);
+    const top = rows.slice().sort((a, b) => g(b) - g(a))[0];
+    const gainsOnly = rows.filter(r => g(r) > 0).reduce((s, r) => s + g(r), 0);
+    const sgn = n => (n < 0 ? "−" : "+") + fmt(Math.abs(n));
+    const exQ = "What was the total unrealized gain of our Technology holdings at Q3 2026, and which holding contributed most?";
+    const RULES = [
+      ["only", "Answer ONLY from the data below. If something is not in the data, say 'Not in the provided data'.", true],
+      ["calc", "Show each calculation step.", true],
+      ["cite", "Name the rows you used for every figure.", true],
+      ["role", "You are a finance analyst. Be precise and neutral.", false],
+      ["short", "Reply in at most 5 lines, with the main figure first.", false]
+    ];
+    const IDEAS = [
+      { t: "Travel budget", q: "Which department went most over its Q3 travel budget, and by how much?", d: "department,budget_k_usd,actual_k_usd\nFinance,120,134\nLegal,80,71\nInvestments,250,298\nHR,60,62", a: "Investments, USD 48k over budget (298 − 250). Legal is under budget." },
+      { t: "Overdue invoices", q: "How much is overdue by more than 60 days, and which supplier is owed the most of it?", d: "invoice,supplier,amount_k_usd,days_overdue\nINV-101,Alpha Services,45,72\nINV-102,Beta Consulting,120,15\nINV-103,Alpha Services,30,95\nINV-104,Gamma IT,80,64", a: "USD 155k (45 + 30 + 80). Gamma IT is owed the most (80k); Alpha Services has 75k across two invoices. Beta is excluded (15 days)." },
+      { t: "Payments in SAR and USD", q: "What is the total of these payments in USD?", d: "payment,currency,amount,sar_per_usd\nP1,SAR,375000,3.75\nP2,USD,50000,\nP3,SAR,750000,3.75", a: "USD 350,000 (100,000 + 50,000 + 200,000)." }
+    ];
     const st = ctx.state || {};
-    let grounded = st.grounded || (patterns[1][1] + "\n\nQuestion: " + question + "\n\nData (USD millions):\n" + csv);
-    const runs = st.runs || {};
-    el.innerHTML = `<div class="lab"><div class="lab-h"><b>Prompt Lab</b><span class="score" data-score></span></div>
-      <div class="card"><b style="font-size:13px;color:var(--accent);letter-spacing:1px;text-transform:uppercase">The question</b><p style="margin-top:4px">${esc(question)}</p></div>
-      <div class="grid2" style="margin-top:12px">
-        <div class="card"><b>A · Ungrounded</b><p style="font-size:13.5px;color:var(--ink-2);margin-top:4px">Just the question. The model has never seen the fund's data.</p>
-          <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><button class="btn btn-primary btn-sm" data-run="a">${ICON.spark} Run</button><button class="btn btn-ghost btn-sm" data-cp="a">${ICON.copy} Copy</button></div>
-          <div class="ai-out" data-out="a">${esc(runs.a || "")}</div></div>
-        <div class="card"><b>B · Grounded</b><p style="font-size:13.5px;color:var(--ink-2);margin-top:4px">Instructions + governed extract + question. Add patterns, edit freely.</p>
-          <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">${patterns.map((p, i) => `<button class="btn btn-ghost btn-sm" data-pat="${i}">+ ${p[0]}</button>`).join("")}</div>
-          <label class="sr" for="pg">Grounded prompt</label><textarea class="in" id="pg" data-g style="margin-top:8px;min-height:150px;font-family:var(--font-mono);font-size:12.5px">${esc(grounded)}</textarea>
-          <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><button class="btn btn-primary btn-sm" data-run="b">${ICON.spark} Run</button><button class="btn btn-ghost btn-sm" data-cp="b">${ICON.copy} Copy</button></div>
-          <div class="ai-out" data-out="b">${esc(runs.b || "")}</div></div>
+    const flags = { copied: !!st.copied, qok: !!st.qok };
+    const on = { only: true, calc: true, cite: true, role: false, short: false };
+    el.innerHTML = `<div class="lab"><div class="lab-h"><b>Part 1 · Read the example</b><span class="score" data-score></span></div>
+      <p style="font-size:14.5px;color:var(--ink-2)">Same question, asked twice. Read what goes in and what comes out.</p>
+      <div class="grid2" style="margin-top:10px">
+        <div class="card"><b>A · Ungrounded</b>
+          <div class="lbl" style="margin-top:10px">What goes in</div>
+          <div class="ai-out" style="white-space:pre-wrap">${esc(exQ)}</div>
+          <div class="lbl" style="margin-top:10px">What comes out (typical)</div>
+          <div class="ai-out">The Technology holdings showed a total unrealized gain of around USD 7.2 billion at Q3 2026, led by Atlas Cloud Systems on the back of strong cloud demand.</div>
+          <p style="font-size:13.5px;margin-top:8px"><b style="color:var(--bad)">✗ Invented.</b> The model has never seen the fund's data. It sounds sure and cites nothing. The honest answer would be "I don't have that data".</p></div>
+        <div class="card"><b>B · Grounded</b>
+          <div class="lbl" style="margin-top:10px">What goes in: rules + question + data</div>
+          <div class="ai-out" style="white-space:pre-wrap;font-family:var(--font-mono);font-size:12px">${esc(RULES.slice(0, 3).map(r => r[1]).join("\n") + "\n\nQuestion: " + exQ + "\n\nData (USD millions):\n" + csv)}</div>
+          <div class="lbl" style="margin-top:10px">What comes out</div>
+          <div class="ai-out" style="white-space:pre-wrap">${esc(`Total unrealized gain: USD ${fmt(gain)} m.\nFair value − invested: ${rows.map(r => `${r[0]} ${sgn(g(r))}`).join("; ")}.\nTop contributor: ${top[1]} (${top[0]}), USD ${fmt(g(top))} m.`)}</div>
+          <p style="font-size:13.5px;margin-top:8px"><b style="color:var(--ok)">✓ Checkable.</b> Every figure comes from a row you gave it, and you can redo the sum.</p></div>
       </div>
-      <div class="callout" style="margin-top:12px">${ICON.info}<div><b>Ground truth from SQL:</b> total unrealized gain = <b>USD ${fmt(gain)} m</b>; top contributor = <b>${top.company}</b> (USD ${fmt(top.fair_value_musd - top.invested_musd)} m). Compare both answers with this.</div></div>
-      <div class="q" data-q></div></div>`;
-    const ta = $("[data-g]", el);
-    const prompts = { a: () => question, b: () => ta.value };
-    function sc() { const n = (runs.a ? 1 : 0) + (runs.b ? 1 : 0) + (st.qok ? 1 : 0); $("[data-score]", el).textContent = `${n}/3 steps`; $("[data-score]", el).classList.toggle("ok", n === 3); if (n === 3 && !ctx.isDone()) ctx.done(100); }
-    async function run(k) {
-      const out = $(`[data-out="${k}"]`, el);
-      if (!ctx.ai.available()) { out.textContent = "Copy the prompt, run it in your organisation's AI assistant (your harness), then paste its answer in this box so you can compare both versions."; out.contentEditable = "true"; out.setAttribute("aria-label", "Paste the answer from your harness"); runs[k] = runs[k] || "(run in harness)"; ctx.save({ grounded: ta.value, runs, qok: st.qok }); sc(); return; }
-      out.classList.add("loading"); out.textContent = "Thinking…";
-      try { const txt = await ctx.ai.ask(prompts[k](), t => { out.classList.remove("loading"); out.textContent = t; }); runs[k] = txt; ctx.save({ grounded: ta.value, runs, qok: st.qok }); sc(); }
-      catch (e) { out.classList.remove("loading"); out.textContent = "Could not run (" + (e.code || "error") + "). Use Copy and your harness instead."; }
-    }
+      <div class="callout" style="margin-top:12px">${ICON.info}<div><b>Where is the "table"?</b> Your AI assistant cannot see any database. In B the data travels <em>inside the prompt</em>: a few rows pasted as text, for example copied from Excel. That is all grounding is: put the right data in front of the model and tell it to use only that. (In Snowflake, step 9.3 showed the same thing done by SQL.)<br><br><b>Watch for:</b> an answer of USD ${fmt(gainsOnly)} m means the model added only the gains and skipped ${tech.find(h => h.fair_value_musd < h.invested_musd)?.company || "the loss"}. Asking it to show each step is how you catch that.</div></div>
+      <div class="q" data-q></div>
+
+      <div class="lab-h" style="margin-top:26px"><b>Part 2 · Build your own, then run it in your AI assistant</b></div>
+      <p style="font-size:14.5px;color:var(--ink-2)">Invent a small exercise from your own work: a question and a few rows of data that answer it. Or start from an idea below. Nothing you type here is saved.</p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0">${IDEAS.map((x, i) => `<button class="btn btn-ghost btn-sm" data-idea="${i}">Idea: ${x.t}</button>`).join("")}</div>
+      <div class="grid2">
+        <div>
+          <div class="field"><label class="lbl" for="pq-q">1 · Your question</label><textarea class="in" id="pq-q" data-in="q" style="min-height:60px" placeholder="e.g. Which cost centre grew most between Q2 and Q3, and by how much?"></textarea></div>
+          <div class="field"><label class="lbl" for="pq-d">2 · Your data: a few rows, pasted as text</label><textarea class="in" id="pq-d" data-in="d" style="min-height:110px;font-family:var(--font-mono);font-size:12.5px" placeholder="column_a,column_b,column_c&#10;row 1…&#10;row 2…"></textarea></div>
+          <div class="field"><span class="lbl">3 · Your rules</span>${RULES.map(r => `<label class="opt"><input type="checkbox" data-rule="${r[0]}" ${r[2] ? "checked" : ""}><span>${esc(r[1])}</span></label>`).join("")}</div>
+          <div data-hint></div>
+        </div>
+        <div>
+          <div class="card"><b>Prompt A · question only</b><div class="ai-out" data-pa style="white-space:pre-wrap;margin-top:8px"></div><button class="btn btn-ghost btn-sm" style="margin-top:8px" data-cp="a">${ICON.copy} Copy A</button></div>
+          <div class="card" style="margin-top:12px"><b>Prompt B · rules + question + data</b><div class="ai-out" data-pb style="white-space:pre-wrap;margin-top:8px;font-family:var(--font-mono);font-size:12px"></div><button class="btn btn-primary btn-sm" style="margin-top:8px" data-cp="b">${ICON.copy} Copy B</button></div>
+        </div>
+      </div>
+      <div class="card" style="margin-top:12px"><b style="font-size:13px">Run A, then B, in your AI assistant. Then check B's answer:</b>
+        <ul style="margin:6px 0 0 18px;font-size:14px"><li>Did A invent figures, or admit it had no data?</li><li>Did B use only your rows, and name them?</li><li>Did B show its steps? Redo one figure yourself: is it right?</li><li>Ask B something your data does not contain. Does it say "Not in the provided data"?</li></ul>
+        <p style="font-size:13px;color:var(--ink-2);margin-top:8px">Use only data your organisation allows in its approved assistant. Invented or public figures are fine for practice.</p></div>
+    </div>`;
+    const qv = () => $("[data-in=q]", el).value.trim(), dv = () => $("[data-in=d]", el).value.trim();
+    const pA = () => qv() || "[your question]";
+    const pB = () => RULES.filter(r => on[r[0]]).map(r => r[1]).join("\n") + "\n\nQuestion: " + (qv() || "[your question]") + "\n\nData:\n" + (dv() || "[paste your rows here]");
+    function sc() { const n = (flags.qok ? 1 : 0) + (qv() && dv() ? 1 : 0) + (flags.copied ? 1 : 0); const s = $("[data-score]", el); s.textContent = `${n}/3 steps`; s.classList.toggle("ok", n === 3); if (flags.qok && flags.copied && !ctx.isDone()) ctx.done(100); }
+    function upd() { $("[data-pa]", el).textContent = pA(); $("[data-pb]", el).textContent = pB(); sc(); }
+    el.addEventListener("input", e => { if (e.target.closest("[data-in]")) { $("[data-hint]", el).innerHTML = ""; upd(); } });
+    el.addEventListener("change", e => { const r = e.target.closest("[data-rule]"); if (r) { on[r.dataset.rule] = r.checked; upd(); } });
     el.addEventListener("click", e => {
-      const r = e.target.closest("[data-run]"); if (r) { run(r.dataset.run); return; }
-      const c = e.target.closest("[data-cp]"); if (c) { ctx.copy(prompts[c.dataset.cp]()); runs[c.dataset.cp] = runs[c.dataset.cp] || "(copied to harness)"; ctx.save({ grounded: ta.value, runs, qok: st.qok }); sc(); return; }
-      const p = e.target.closest("[data-pat]"); if (p) { const t = patterns[+p.dataset.pat][1]; if (!ta.value.includes(t.trim())) ta.value = t + ta.value; ctx.save({ grounded: ta.value, runs, qok: st.qok }); }
+      const i = e.target.closest("[data-idea]"); if (i) { const x = IDEAS[+i.dataset.idea]; $("[data-in=q]", el).value = x.q; $("[data-in=d]", el).value = x.d; $("[data-hint]", el).innerHTML = `<div class="callout">${ICON.info}<div><b>Expected answer:</b> ${esc(x.a)} Compare it with what your assistant says.</div></div>`; upd(); return; }
+      const c = e.target.closest("[data-cp]"); if (c) { ctx.copy(c.dataset.cp === "a" ? pA() : pB()); if (c.dataset.cp === "b" && qv() && dv()) { flags.copied = true; ctx.save({ copied: true, qok: flags.qok }); } sc(); }
     });
-    let t; ta.addEventListener("input", () => { clearTimeout(t); t = setTimeout(() => ctx.save({ grounded: ta.value, runs, qok: st.qok }), 800); });
     const qn = nid("pq");
-    $("[data-q]", el).innerHTML = `<fieldset><legend>Which answer could you defend in front of the CFO, and why?</legend>${["A, because it sounds more complete", "B, because every figure can be traced to rows of governed data", "Neither: AI can never be used for this"].map((o, i) => `<label class="opt"><input type="radio" name="${qn}" value="${i}"><span>${o}</span></label>`).join("")}</fieldset><div data-qfb></div>`;
-    $("[data-q]", el).addEventListener("change", e => { const ok = +e.target.value === 1; $("[data-qfb]", el).innerHTML = fbHTML(ok, ok ? "Grounded, cited and checkable against the SQL ground truth. That is the standard for finance." : "Fluency is not evidence. Which answer can you trace to data?"); if (ok) { st.qok = true; ctx.save({ grounded: ta.value, runs, qok: true }); sc(); } });
-    sc();
+    $("[data-q]", el).innerHTML = `<fieldset><legend>Which answer could you defend in front of the CFO, and why?</legend>${["A, because it sounds more complete", "B, because every figure can be traced to rows of governed data", "Neither: AI can never be used for this"].map((o, k) => `<label class="opt"><input type="radio" name="${qn}" value="${k}"><span>${o}</span></label>`).join("")}</fieldset><div data-qfb></div>`;
+    $("[data-q]", el).addEventListener("change", e => { const ok = +e.target.value === 1; $("[data-qfb]", el).innerHTML = fbHTML(ok, ok ? "Grounded, traceable and checkable. That is the standard for finance." : "Fluency is not evidence. Which answer can you trace to data?"); if (ok) { flags.qok = true; ctx.save({ copied: flags.copied, qok: true }); sc(); } });
+    upd();
   };
 
   /* ───── Harness anatomy + agent trace ───── */

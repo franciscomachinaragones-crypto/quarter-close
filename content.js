@@ -663,49 +663,7 @@ st.line_chart(df, x=<span class="s">"QUARTER"</span>, y=<span class="s">"FV"</sp
 </tbody></table></div>
 <div class="callout" style="margin-top:14px">${ICON.info}<div><b>The safest prompt contains no data at all.</b> Instead of pasting figures, ask a governed harness to query the data product with your permissions. The access rules then apply automatically, and every query is logged.</div></div>` },
       { kind: "lab", title: "Prompt Lab: grounded vs ungrounded", lab: "prompt",
-        html: `<p>Ask the same finance question twice: once with no data (A), once grounded on a governed extract (B). Compare both answers with the real figure. First, a worked example of what goes in and what comes out.</p>
-<p style="margin-top:14px"><strong>Worked example · A: ungrounded</strong></p>
-<div class="lbl">What you type</div>
-<pre class="code">What was the total unrealized gain of our Technology holdings at 2026-Q3,
-and which holding contributed most?</pre>
-<div class="lbl" style="margin-top:8px">A typical answer (illustrative)</div>
-<pre class="code"><span class="c">The Technology holdings showed a total unrealized gain of around
-USD 7.2 billion at Q3 2026, led by Atlas Cloud Systems on the back of
-strong cloud demand.</span></pre>
-<p>It sounds confident, but the model has never seen the fund's data: the total is invented. Some assistants will say "I don't have that data" instead. That is the <em>good</em> outcome for A.</p>
-<p style="margin-top:14px"><strong>Worked example · B: grounded</strong></p>
-<div class="lbl">What you type: rules + question + data (the grey lines are labels, not part of the prompt)</div>
-<pre class="code"><span class="c">[1] Role and rules (the patterns from step 9.4)</span>
-You are a finance analyst at an investment fund.
-Answer ONLY from the data below. If something is not in the data,
-say 'Not in the provided data'.
-Show each calculation step. Cite the holding_id of every row you use.
-Reply in at most 4 lines: the total first, then the top contributor.
-
-<span class="c">[2] The question</span>
-Question: What was the total unrealized gain of our Technology holdings
-at 2026-Q3, and which holding contributed most?
-
-<span class="c">[3] The data (a small, governed, non-confidential extract)</span>
-Data (USD millions):
-holding_id,company,invested_musd,fair_value_musd_2026Q3
-H05,Falcon Games Studio,3900,3120
-H06,Atlas Cloud Systems,5200,8760
-H13,Lumen Semiconductors,4600,6990
-H17,Kestrel AI Labs,800,1460</pre>
-<div class="lbl" style="margin-top:8px">A good answer</div>
-<pre class="code"><span class="c">Total unrealized gain: USD 5,830 m.
-Fair value minus invested: H05 3,120 - 3,900 = -780; H06 8,760 - 5,200 = 3,560;
-H13 6,990 - 4,600 = 2,390; H17 1,460 - 800 = 660. Sum = 5,830.
-Top contributor: Atlas Cloud Systems (H06), +3,560 m.</span></pre>
-<p>Every figure can be traced to a row, and the calculation can be checked. Watch for one classic error: an answer of 6,610 means the model added only the gains and skipped Falcon Games' loss of 780. Asking it to show each step is what lets you catch that.</p>
-<div class="callout" style="margin-top:14px"><div><b>Your turn, in the lab below</b>
-<ol style="margin:6px 0 0 18px">
-<li><b>A:</b> press <b>Copy</b>, paste it into your organisation's AI assistant, run it, and paste its answer back into the A box.</li>
-<li><b>B:</b> add patterns with the <b>+</b> buttons (at least <i>Show the calculation</i> and <i>Cite rows</i>), press <b>Copy</b>, run it in your assistant and paste the answer into the B box.</li>
-<li>Compare both answers with the ground truth in the blue box, then answer the question at the bottom.</li>
-<li><b>Then build your own:</b> choose a question from your work and write a prompt with the same three parts (rules, question, data), using a small non-confidential extract. Only use data your organisation allows in its approved assistant.</li>
-</ol></div></div>` },
+        html: `<p>The same finance question, asked twice: once with no data (A) and once grounded on a few rows of data (B). First read the example and compare what goes in and what comes out. Then invent your own version, with your own question and data, and run it in your organisation's AI assistant.</p>` },
       { kind: "check", title: "Quick check",
         questions: [
           { q: "Why did the chatbot invent the 'USD 14.2 bn' figure?", options: ["It hacked the database", "It had no access to the data, so it produced plausible text", "It used last year's data", "LLMs are always wrong"], answer: 1, why: "Without the data in context, a model can only produce what sounds plausible." },
